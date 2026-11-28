@@ -202,7 +202,10 @@ jobs:
             go.sum
             sentinel/go.sum
             vault/go.sum
+            tracker/go.sum
       - run: go vet ./tests/...
+      # Includes the event contract: every module's events, built by its own code (Go and Python, standard library
+      # only), sent to a running Tracker.
       - run: go test ./tests/...
 
   python:

@@ -146,7 +146,7 @@ message BastionEvent {
   google.protobuf.Struct data = 16;  // Event-specific
   
   // === Outcome (optional) ===
-  string status = 17;           // "success", "blocked", etc.
+  string status = 17;           // "passed", "blocked", etc.: one word, see 3.2
   string action_taken = 18;
   
   enum Severity {
@@ -184,7 +184,7 @@ message BastionEvent {
 | severity | ✅ | Priority |
 | category | ✅ | Classification |
 | data | ❌ | Event-specific payload |
-| status | ❌ | Outcome |
+| status | ❌ | Outcome: one word in the module's own terms (letters, digits, underscores; at most 32). Tracker stores it in lower case and rejects anything else |
 | action_taken | ❌ | Response |
 
 ### 3.3 JSON Representation
