@@ -301,6 +301,7 @@ Events for security-relevant actions:
 # Sentinel
 sentinel.injection_detected
 sentinel.injection_blocked
+sentinel.request_blocked
 sentinel.pii_re_emergence_prevented
 sentinel.content_filtered
 
@@ -361,6 +362,13 @@ message SentinelInjectionBlockedData {
   string pattern_matched = 1;
   float confidence = 2;
   string query_excerpt = 3;  // Sanitized
+}
+
+// sentinel.request_blocked (blocked, but not by an injection)
+message SentinelRequestBlockedData {
+  repeated string reasons = 1;         // "metadata_invalid", "document_rejected", "honey_token_referenced"
+  repeated string missing_fields = 2;
+  repeated string format_errors = 3;
 }
 
 // sentinel.pii_re_emergence_prevented
@@ -798,6 +806,7 @@ anchor.response_verified
 # Security
 sentinel.injection_detected
 sentinel.injection_blocked
+sentinel.request_blocked
 sentinel.pii_re_emergence_prevented
 sentinel.content_filtered
 sentinel.honey_token_referenced

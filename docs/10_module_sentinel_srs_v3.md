@@ -534,7 +534,8 @@ Operational:
 
 Security:
   bastion-rag.events.sentinel.injection_detected
-  bastion-rag.events.sentinel.injection_blocked
+  bastion-rag.events.sentinel.injection_blocked      # an injection caused the block
+  bastion-rag.events.sentinel.request_blocked        # blocked for any other cause
   bastion-rag.events.sentinel.content_filtered
   bastion-rag.events.sentinel.pii_re_emergence_prevented
 
