@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 type fakes struct {
 	sentinel, anchor, ollama *httptest.Server
 	llmCalls, anchorCalls    atomic.Int32
+	mu                       sync.Mutex // guards lastChat while requests are in flight
 	lastChat                 map[string]any
 	llmAnswer                string
 	sentinelDown, anchor422  bool
@@ -90,7 +92,12 @@ func newFakes(t *testing.T) *fakes {
 	}))
 	f.ollama = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.llmCalls.Add(1)
-		_ = json.NewDecoder(r.Body).Decode(&f.lastChat)
+		// Decode into a fresh value: requests arrive concurrently.
+		var chat map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&chat)
+		f.mu.Lock()
+		f.lastChat = chat
+		f.mu.Unlock()
 		ans := f.llmAnswer
 		if f.emptyLLM {
 			ans = ""
