@@ -650,6 +650,9 @@ Core fully functional standalone ✅
 
 ## 10. Configuration
 
+> This is the layout planned in this specification, not the one Sentinel reads: it refuses keys it does not know.
+> For the implemented settings, see Sentinel's `docs/configuration.md`.
+
 ```yaml
 # /etc/bastion-sentinel/config.yaml
 version: "3.0"

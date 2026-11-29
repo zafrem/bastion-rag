@@ -189,40 +189,39 @@ POST /v1/sentinel/validate/input
 ## 6. Configuration
 
 ```yaml
-sentinel:
-  industry:
-    enabled: true
+industry:
+  enabled: true
 
-    filters:
-      - id: hipaa_phi
-        builtin: hipaa
-        mode: blocking
-        position: after_core      # after_core | before_core
-        action_on_match: block
+  filters:
+    - id: hipaa_phi
+      builtin: hipaa
+      mode: blocking
+      position: after_core      # after_core | before_core
+      action_on_match: block
 
-      - id: gdpr_personal
-        builtin: gdpr
-        mode: blocking
-        position: after_core
-        action_on_match: redact
+    - id: gdpr_personal
+      builtin: gdpr
+      mode: blocking
+      position: after_core
+      action_on_match: redact
 
-      - id: itar_alert
-        builtin: itar
-        mode: async               # audit only; zero latency impact
+    - id: itar_alert
+      builtin: itar
+      mode: async               # audit only; zero latency impact
 
-      - id: custom_finance_log
-        plugin_path: /etc/sentinel/plugins/finance_logger.so
-        mode: async
+    - id: custom_finance_log
+      plugin_path: /etc/sentinel/plugins/finance_logger.so
+      mode: async
 
-    # Per-tenant overrides: only these filters run for the given tenant.
-    # Omit a tenant to use the global filter list.
-    tenant_overrides:
-      tenant-hospital:
-        filters: [hipaa_phi, itar_alert]
-      tenant-eu:
-        filters: [gdpr_personal]
-      tenant-default:
-        filters: []               # no industry filters
+  # Per-tenant overrides: only these filters run for the given tenant.
+  # Omit a tenant to use the global filter list.
+  tenant_overrides:
+    tenant-hospital:
+      filters: [hipaa_phi, itar_alert]
+    tenant-eu:
+      filters: [gdpr_personal]
+    tenant-default:
+      filters: []               # no industry filters
 ```
 
 ---
