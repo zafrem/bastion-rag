@@ -37,11 +37,11 @@
     <ul class="chips-row"><li><b>Python</b></li><li>REST :8083 · gRPC :9093</li></ul>
     <p class="lede">Protects the vectors behind search, and checks that responses stay grounded and fair.</p>
     <h2><span>01</span> OVERVIEW</h2>
-    <p>Anchor protects the embedding layer and the integrity of the output. Embeddings are made resistant to privacy attacks, and responses are measured for bias, drift and grounding.</p>
+    <p>Anchor protects the embedding layer and the integrity of the output. Noise is added to embeddings to make privacy attacks harder, and responses are measured for bias, drift and grounding.</p>
     <h2><span>02</span> WHAT IT DOES</h2>
     <ul class="plain">
       <li><b>Noise injection:</b> Gaussian or Laplacian noise on embeddings, with per-tenant overrides.</li>
-      <li><b>Reconstruction resistance:</b> raw vectors extracted from the database can't rebuild the original text.</li>
+      <li><b>Reconstruction resistance</b> is the aim; it has not been measured against an inversion attack, and this is not formal differential privacy.</li>
       <li><b>Norm preservation:</b> unit length is kept so cosine similarity still works.</li>
       <li><b>Bias analysis</b> in both directions using WEAT (Word Embedding Association Test).</li>
       <li><b>Response verification:</b> bias and stereotypes, semantic drift from the query or source, and grounding in retrieved documents.</li>
@@ -51,13 +51,13 @@
 <table class="spec">
 <thead><tr><th>Path</th><th>Role</th></tr></thead>
 <tbody>
-<tr><td><b>Input</b></td><td>Anchor-IN adds calibrated noise to embeddings at index and query time, and measures bias.</td></tr>
+<tr><td><b>Input</b></td><td>Anchor-IN adds noise to embeddings at index and query time, and measures bias.</td></tr>
 <tr><td><b>Output</b></td><td>Anchor-OUT verifies the response: bias, drift and grounding against the retrieved documents.</td></tr>
 </tbody></table>
     <h2><span>04</span> RUN IT</h2>
     <pre class="code"><code>cd anchor
 make install &amp;&amp; make run   # or: make start-anchor from the repo root</code></pre>
-    <p class="note"><b>Note.</b> NATS is optional. Without it, Anchor still runs; event streaming is disabled and a warning is logged. gRPC can serve TLS (<code>server.grpc_tls_cert</code> and <code>server.grpc_tls_key</code>; <code>server.grpc_tls_client_ca</code> adds mutual TLS).</p>
+    <p class="note"><b>Note.</b> NATS is optional. Without it, Anchor still runs and keeps trying to connect; events are published once it can. gRPC can serve TLS (<code>server.grpc_tls_cert</code> and <code>server.grpc_tls_key</code>; <code>server.grpc_tls_client_ca</code> adds mutual TLS).</p>
     <h2><span>05</span> ENDPOINTS</h2>
 <table class="spec">
 <thead><tr><th>Method</th><th>Path</th><th>Purpose</th></tr></thead>

@@ -34,14 +34,17 @@
     <p class="eyebrow">Module Documentation</p>
     <h1>TRACKER</h1>
     <p class="tagline">Observability and human-in-the-loop</p>
-    <ul class="chips-row"><li><b>Go + React</b></li><li>REST/UI :8080 · gRPC :9090 · WebSocket :8081</li></ul>
+    <ul class="chips-row"><li><b>Go</b></li><li>REST, UI and WebSocket :8080 · gRPC :9090 · metrics :9091</li></ul>
     <p class="lede">An observer: it touches no data in the pipeline, but records everything that happens to it.</p>
     <h2><span>01</span> OVERVIEW</h2>
-    <p>Tracker is the control center. Every module emits standard events tagged with a trace_id, and Tracker turns them into a lineage you can query, an HMAC-signed audit log, and a live operator dashboard.</p>
+    <p>Tracker is the control center. Every module emits standard events tagged with a trace_id, and Tracker turns them into a lineage you can query, HMAC-signed audit records, and a live operator dashboard.</p>
     <h2><span>02</span> WHAT IT DOES</h2>
     <ul class="plain">
       <li><b>Real-time flow visualization</b> over WebSocket, with an embedded operations dashboard.</li>
-      <li><b>Tamper-evident audit log:</b> events are HMAC-signed as they are stored.</li>
+      <li><b>Signed audit records:</b> each event is HMAC-signed over its ID, time, module, type, tenant, severity and status. The user and event data are not covered, and deletions are not detected.</li>
+      <li><b>Optional SQLite storage:</b> keeps records across restarts, with daily backups and no database server.</li>
+      <li><b>Log export (SIEM):</b> a JSON Lines file (for Snowflake or any collector) and Splunk's HTTP Event Collector. Not yet tried against a real Splunk or Snowflake.</li>
+      <li><b>Monitoring:</b> Prometheus metrics, alert rules, Alertmanager and a Grafana dashboard.</li>
       <li><b>Data lineage</b> queryable by trace_id, user_id or audit scope.</li>
       <li><b>Honey-token detection</b> and rule-based alerts with incident management.</li>
       <li><b>Pipeline monitoring modes</b> switchable at runtime: <code>off</code>, <code>observe</code> and <code>gate</code> (human approval at each stage, rejecting on timeout by default).</li>
@@ -58,6 +61,14 @@
     <pre class="code"><code>export TRACKER_AUDIT_SECRET=$(openssl rand -hex 32)   # &gt;= 32 bytes, required
 cd tracker &amp;&amp; make run   # or: make start-tracker from the repo root
 # dashboard: http://localhost:8080</code></pre>
+    <p class="note"><b>Keeping and exporting records</b> (both off by default):</p>
+    <pre class="code"><code>storage:
+  sqlite_path: ./data/tracker.db     # or env TRACKER_SQLITE_PATH
+export:
+  file:
+    path: ./data/tracker.jsonl
+  splunk:
+    url: https://splunk.example:8088   # token: env TRACKER_SPLUNK_HEC_TOKEN</code></pre>
     <h2><span>05</span> EXAMPLE: SWITCH TO GATE MODE AND APPROVE A CHECKPOINT</h2>
     <pre class="code"><code># Every pipeline stage now waits for human approval
 curl -X POST http://localhost:8080/v1/monitor/mode \
@@ -91,6 +102,9 @@ dev_mode: false        # skips the startup checks; local demos only</code></pre>
     <h2><span>08</span> LEARN MORE</h2>
 <ul class="plain">
       <li><a href="https://github.com/zafrem/bastion-tracker">Tracker README</a></li>
+      <li><a href="https://github.com/zafrem/bastion-tracker/blob/main/docs/persistence.md">Saving records (SQLite)</a></li>
+      <li><a href="https://github.com/zafrem/bastion-tracker/blob/main/docs/log-export.md">Log export (SIEM)</a></li>
+      <li><a href="https://github.com/zafrem/bastion-tracker/blob/main/monitoring/README.md">Monitoring</a></li>
       <li><a href="https://github.com/zafrem/bastion-tracker/blob/main/docs/management-features.md">Management features</a></li>
     </ul>
     <nav class="pager" aria-label="Module navigation">

@@ -2,9 +2,9 @@
 
 > *"We don't block data. We govern its safe flow."*
 
-**Version 0.1.0** &nbsp;·&nbsp; Go 1.25+ / Python 3.11+ &nbsp;·&nbsp; Apache 2.0
+**Version 0.1.0** &nbsp;·&nbsp; Go 1.26+ / Python 3.11+ &nbsp;·&nbsp; Apache 2.0
 
-> **Origin Note — Security Study Project:** I started this repository to deeply study security engineering for AI and Retrieval-Augmented Generation (RAG) systems. Rather than treating LLM security as a single prompt wrapper, Bastion-RAG explores defense-in-depth from first principles across Go and Python: prompt-injection heuristics, format-preserving PII tokenization, pre-filter tenant isolation, differential privacy on embeddings, HMAC-chained tamper-evident audit logs, and mTLS/JWT zero-trust service boundaries.
+> **Origin Note — Security Study Project:** I started this repository to deeply study security engineering for AI and Retrieval-Augmented Generation (RAG) systems. Rather than treating LLM security as a single prompt wrapper, Bastion-RAG explores defense-in-depth from first principles across Go and Python: prompt-injection heuristics, deterministic PII tokenization, pre-filter tenant isolation, noise injection on embeddings, HMAC-signed audit records, and JWT/mTLS service authentication. It is a study project: read [Known gaps](#known-gaps) before relying on it.
 
 ---
 
@@ -20,7 +20,7 @@ When an organisation deploys an AI assistant powered by its own documents — a 
 | Hallucination | The AI states facts that don't exist in any source document |
 | Intrusion | An attacker queries specific records, revealing they already know data they shouldn't |
 
-**Bastion-RAG is the security layer that wraps your RAG pipeline and prevents all of these — in under 3 milliseconds of added latency.**
+**Bastion-RAG is a security layer that wraps your RAG pipeline with checks aimed at each of these.** See [Performance](#performance) for what has been measured.
 
 It works in both directions, like an airport that screens passengers on the way in *and* inspects luggage on the way out. Most security tools only check input. Bastion-RAG checks both.
 
@@ -59,19 +59,20 @@ Security is applied **symmetrically** — every module that processes input also
 ## The Five Modules
 
 ### Sentinel — Bidirectional Validation Gateway
-*Language: Go &nbsp;·&nbsp; Latency: ~0.3 ms (IN), ~0.9 ms (OUT)*
+*Language: Go*
 
 Sentinel is the first and last line of defence. It runs the same engine in both directions, configured differently for each.
 
 **Input (Sentinel-IN)**
 - Detects **prompt injection** attacks: instructions hidden in user queries designed to override the AI's behaviour
 - Enforces **industry-specific rulesets** — healthcare (PHI), finance (PCI), defence (export controls) — via a pluggable registry
-- Validates request metadata (tenant ID, user ID, timestamp format) before any data is touched
+- Validates request metadata (tenant ID, user ID, timestamp format) before any data is touched; a single user can [switch this off](#running-it-for-yourself)
 
 **Output (Sentinel-OUT)**
 - Scans LLM responses for **PII re-emergence** — personal data that leaked through despite anonymization upstream
 - Detects **hallucinations** by checking whether stated facts appear in the retrieved source documents
-- Applies **output permission filters** — a user without access to certain data categories cannot receive it in the response, even if the LLM generated it
+- Applies **output permission filters** according to the caller's access level
+- Blocks a response that contains a **honey-token** value the caller listed, and withholds the answer
 
 **Key design decision:** Single engine, two configurations. This avoids the divergence problem where input and output rules drift apart over time.
 
@@ -80,25 +81,27 @@ Sentinel is the first and last line of defence. It runs the same engine in both 
 ### Vault — Privacy Shield (Two-Phase)
 *Language: Go &nbsp;·&nbsp; Pattern: tokenize → process → detokenize*
 
-Vault ensures the AI model never sees real personal data. It replaces sensitive values with structured, recognisable tokens before the query reaches the LLM, and restores them (for authorised users) after the response returns.
+Vault keeps personal data away from the AI model by replacing the sensitive fields of a record with tokens before the record is sent on, and resolving them afterwards.
 
 ```
-User types:   "Show me Hong Gildong's account, email hong@company.com"
-LLM sees:     "Show me [PERSON_a3f2c1]'s account, email [EMAIL_9b4d2a]"
-User gets:    "Hong Gildong's balance is ₩5,000,000"   ← Vault decoded it
+Record in:    {"customer_id": "C-1042", "name": "홍길동",      "email": "hong@example.test"}
+Model sees:   {"customer_id": "C-1042", "name": "TOK:u2g7-…", "email": "TOK:2kab…"}
+Later:        POST /v1/vault/resolve-tokens turns the tokens back into values
 ```
+
+Vault works **field by field**. A free-text field that contains personal data is replaced by a single token as a whole; Vault does not rewrite the text around the match.
 
 **Phase 1 — Anonymization (input path)**
-- PII detection across 30+ entity types (names, emails, phone numbers, national IDs, financial data)
-- Structured token format (`[TYPE_hex6]`) that the LLM treats as a real person/value, not as a placeholder
-- Tenant-scoped token storage: token `[PERSON_a3f2c1]` in tenant A maps to a different person than the same token in tenant B
+- Detects PII types such as Korean names, resident registration and mobile numbers, email, address, card number, date of birth, salary and employee IDs, by pattern and field name
+- Strategies per type: deterministic tokens (`TOK:…`), HMAC, partial masking, AES-256-GCM encryption, generalisation, suppression
+- Token mappings are scoped by tenant; with the SQLite or Postgres store the originals are encrypted at rest
 
 **Phase 2 — Access control (output path)**
 - OPA (Open Policy Agent) policy evaluation: each user's role determines what they can see in full vs redacted
 - K-anonymity enforcement: a response must generalise enough that no individual can be uniquely re-identified from it
-- Selective detokenization: tokens are only decoded for fields the user is authorised to view
+- Selective detokenization with `/v1/vault/resolve-tokens`; `/v1/vault/deanonymize` only decrypts `ENC:` values
 
-**Also includes:** Cloud LLM Connector (doc 21) — anonymizes payloads before sending to external AI APIs (OpenAI, Claude, Gemini), so real data is never transmitted to third-party providers.
+**Also includes:** a Cloud LLM Connector (doc 21) that anonymizes messages before sending them to an external AI API. Restoring the tokens in the reply does not work yet (see [Known gaps](#known-gaps)).
 
 ---
 
@@ -124,7 +127,7 @@ Multiple Bastion-RAG deployments in different data centres can collaborate on a 
 ---
 
 ### Tracker — Observability and Human-in-the-Loop
-*Language: Go + React &nbsp;·&nbsp; Transport: NATS event bus, WebSocket*
+*Language: Go, with an embedded vanilla-JavaScript dashboard &nbsp;·&nbsp; Transport: NATS event bus, WebSocket*
 
 Tracker is an observer — it touches no data in the pipeline, but records everything that happens to it.
 
@@ -132,7 +135,13 @@ Tracker is an observer — it touches no data in the pipeline, but records every
 Every module emits Foundation-standard events (doc 02) tagged with a `trace_id`. Tracker aggregates these into a complete data lineage: for any request, you can reconstruct every security decision, every PII match, every access control check, from query to response.
 
 **Audit log**
-Events are HMAC-signed as they are stored. Any tampering with the log — even a single byte — is detectable. This is a compliance requirement in regulated industries.
+Each event is HMAC-signed as it is stored. The signature covers the event ID, time, module, type, tenant, severity and status, so a change to one of those made without the key shows. It does **not** cover the user ID or the event's data, and deleted records are not detected: records are not chained.
+
+**Storage** — in memory by default. Set `storage.sqlite_path` to keep events, alerts, incidents, honey-tokens, logins and user changes across restarts, with optional daily backups and no database server ([persistence guide](https://github.com/zafrem/bastion-tracker/blob/main/docs/persistence.md)).
+
+**Log export (SIEM)** — records can be written to a JSON Lines file (for Snowflake or any log collector) and posted to Splunk's HTTP Event Collector ([log export guide](https://github.com/zafrem/bastion-tracker/blob/main/docs/log-export.md)). Both are off by default. They are tested against a stand-in, not against a real Splunk or Snowflake service.
+
+**Monitoring** — Prometheus metrics, health checks, alert rules, Alertmanager routing and a Grafana dashboard (`docker compose --profile monitoring up -d --build` in `tracker/`).
 
 **Pipeline monitoring mode** — *switchable at runtime, zero restart*
 
@@ -162,7 +171,7 @@ Real-time updates are pushed over WebSocket so operator dashboards update withou
 Anchor protects the vector embeddings that power search — the mathematical fingerprints that represent document meaning.
 
 **Noise injection**
-Adds calibrated Gaussian noise to embeddings during both indexing (write) and querying (read). The noise is small enough that search quality is not significantly degraded, but large enough that an attacker who extracted raw vectors from the database could not reconstruct the original documents.
+Adds Gaussian or Laplacian noise to embeddings and restores unit length. The aim is to make it harder to reconstruct text from vectors taken from the database. This is not formal differential privacy (there is no privacy budget), and resistance to an inversion attack has not been measured. The effect depends on the vector size: at the default σ = 0.01, a 1024-dimension unit vector keeps a cosine similarity of about 0.95 with the original.
 
 **Bias monitoring**
 Uses Word Embedding Association Test (WEAT) statistics to detect whether the system is responding differently for different user groups — a sign that the underlying model has demographic bias that could produce discriminatory outputs.
@@ -173,9 +182,12 @@ Uses Word Embedding Association Test (WEAT) statistics to detect whether the sys
 
 ### Honey-Token Intrusion Detection
 
-Bastion-RAG plants invisible decoy records — fake customers, fake API keys, fake emails — throughout the data. No legitimate query ever touches them. When one is accessed, it proves the querier has prior knowledge of data they should not know.
+Decoy records — fake customers, keys or emails — are planted in the data. No legitimate query should touch them, so a hit is a strong warning sign.
 
-Detection is multi-layer: Vault detects honey tokens in the query, Navigator detects them in search results, Sentinel detects them in the LLM response. Tracker correlates across all three. A single hit might be coincidence; the same user triggering all three layers simultaneously is a confirmed breach.
+- **Sentinel** compares the query and the model's answer with the decoy values the caller lists (`honey_token_refs`). A hit blocks the request; a response that contains a decoy is withheld.
+- **Navigator** reports a search result whose metadata marks it as a honey-token.
+- **Vault** reports a registered decoy value that passes through de-anonymization.
+- **Tracker** counts these as detections, raises a critical alert and opens an incident.
 
 ### Multi-Tenant Isolation
 
@@ -194,32 +206,32 @@ Multiple Bastion-RAG deployments can collaborate on a single query across data c
 
 ## Performance
 
-Measured in-process across all five modules (latency test: 20 iterations, p50/p95):
+Only Sentinel's engine has been benchmarked. These figures are from `go test ./engine -run '^$' -bench .` on one Apple M6 laptop, without network or HTTP:
 
-| Stage | Engine cost (p50) | With HTTP overhead |
-|---|---|---|
-| Sentinel-IN | 0.14 ms | ~0.3 ms |
-| Sentinel-OUT | 0.59 ms | ~0.9 ms |
-| **Full pipeline (Bastion-RAG only)** | **~1.2 ms** | **~1–3 ms** |
-| *(LLM API call, not included)* | — | *(200–800 ms)* |
+| Input check | Time per query |
+|---|---|
+| Short harmless query | about 35 µs |
+| Short Korean query | about 27 µs |
+| Short injection attempt | about 66 µs |
+| 9,000-character query | about 9 ms |
 
-Bastion-RAG's entire security wrapper adds less than 1% to the total round-trip time.
+An output check on a one-sentence answer takes about 0.1 ms. The pipeline latency test in `tests/` uses stand-ins for Navigator and the model, so the end-to-end overhead of all five modules has **not** been measured.
 
 ---
 
 ## Test Coverage
 
-| Module | Test files | Test cases |
+| Module | Test files | Test functions |
 |---|---|---|
-| Sentinel (Go) | 12 | ~140 |
-| Vault (Go) | 18 | ~120 |
-| Tracker (Go) | 13 | ~277 |
-| Navigator (Python) | 3 | 61 |
-| Anchor (Python) | 4 | 129 |
-| End-to-end (Go) | 5 | ~60 |
-| **Total** | **55** | **~787** |
+| Sentinel (Go) | 55 | 391 |
+| Vault (Go) | 48 | 241 |
+| Tracker (Go) | 60 | 524 |
+| Navigator (Python and Go) | 33 | 561 |
+| Anchor (Python) | 13 | 177 |
+| Cross-module and workbench (Go) | 14 | 81 |
+| **Total** | **223** | **1,975** |
 
-Test suites include: unit tests, HTTP integration tests, end-to-end pipeline scenario tests (8 scenarios), latency benchmarks, and system tests that exercise the full stack without mocking.
+Counted from the source on 2026-11-30; table-driven and parametrised tests run more cases than there are functions. CI runs them on every push.
 
 ---
 
@@ -238,13 +250,21 @@ make start-all          # start every module as its own process
 
 > **Note:** Navigator downloads `BAAI/bge-m3` (~1.4 GB) and `BAAI/bge-reranker-v2-m3` (~900 MB) on first run. Cached after that. Requires ~4 GB RAM.
 
-| Service | Endpoint |
+| Service | Default ports |
 |---|---|
-| Tracker dashboard + REST API | http://localhost:8080 |
 | Sentinel | REST :8080 · gRPC :9090 |
-| Vault | REST :8081 · gRPC :9091 |
+| Vault | REST :8080 · gRPC :9090 |
 | Navigator | REST :8082 · gRPC :9092 |
 | Anchor | REST :8083 · gRPC :9093 |
+| Tracker | dashboard, REST and WebSocket (`/ws/events`) :8080 · gRPC :9090 · metrics :9091 |
+
+Sentinel, Vault and Tracker share default ports. To run them on one machine, move Vault and Tracker:
+
+```bash
+VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
+```
+
+`start-all` already moves Tracker to REST :8084 and gRPC :9094, so the dashboard is then at http://localhost:8084. Do not give Vault gRPC port 9091: Tracker serves its metrics there and would not start. The same two variables work with `make start-vault`.
 
 ### Start modules separately
 
@@ -252,11 +272,26 @@ Each module runs as its own process. Start them individually or all at once:
 
 ```bash
 make start-sentinel    # or start-vault / start-navigator / start-anchor / start-tracker
-make start-all         # start all five modules in the background
+VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
 make stop-all          # stop everything started by start-all
 ```
 
-The operator dashboard is served by **Tracker** at http://localhost:8080.
+The operator dashboard is served by **Tracker**: http://localhost:8080 on its own, :8084 under `start-all`.
+
+### Running it for yourself
+
+One person with a local model, for example Ollama, can switch off what a shared service needs. Everything here is optional.
+
+| You want | Setting |
+|---|---|
+| Send Sentinel just a query, without tenant, user and timestamp | `metadata_validation.enabled: false` |
+| Let a local model help judge injection attempts | `prompt_injection.ml_model.backend: llm`, `provider: ollama` ([operator guide](docs/40_operator_guide.md)) |
+| Switch other checks off | `prompt_injection`, `output_validation` or `metrics` `enabled: false` |
+| Keep Tracker's records across restarts, with no database server | `storage.sqlite_path` or `TRACKER_SQLITE_PATH` |
+| Keep Vault's token mappings across restarts | `token_store.driver: sqlite` |
+| Send records to a SIEM | Tracker's `export.file` and `export.splunk` |
+
+Sentinel listens on every network interface: set `SENTINEL_AUTH_TOKEN` or firewall its ports even when you are the only user. It sends events to Tracker only when `events.nats_url` is set. Details: [Sentinel configuration](https://github.com/zafrem/bastion-sentinel/blob/main/docs/configuration.md).
 
 ### Security defaults
 
@@ -279,7 +314,7 @@ export VAULT_AUTH_JWT_SECRET=$(openssl rand -hex 32)
 export TRACKER_AUDIT_SECRET=$(openssl rand -hex 32)
 export NAVIGATOR_AUTH_TOKEN=$(openssl rand -hex 32)
 export ANCHOR_AUTH_TOKEN=$(openssl rand -hex 32)
-make start-all
+VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
 ```
 
 Other behaviour to know about:
@@ -334,6 +369,21 @@ make integration   # end-to-end integration against the running stack
 
 ---
 
+## Known gaps
+
+Found by running or reading the code; none is fixed yet.
+
+- **Ports.** The default ports of Sentinel, Vault and Tracker collide, and the comments in `scripts/start-vault.sh` name ports it does not set. Use the variables under [Quick start](#quick-start).
+- **Vault tokens across modules.** Vault issues `TOK:…` tokens. Navigator's token rewriter looks for `KR_NAME_4d9e1b`-style tokens and the Cloud LLM Connector for another pattern, so neither recognises them. The connector also restores replies through a path that only decrypts `ENC:` values.
+- **Free text.** Vault replaces a whole text field that contains personal data; it does not tokenize the matches inside it.
+- **Tokens at the output check.** Sentinel's output check can mask a `TOK:…` token as `TOK:[REDACTED]`, and masks an email address in a response even for access level `full`.
+- **Events switch.** Navigator and Anchor ignore `events.enabled`; an empty `events.nats_url` turns events off.
+- **Audit records** are signed one by one, over selected fields. Deletions are not detected.
+- **Not tried against the real thing:** Splunk and Snowflake export.
+- **Sentinel's ONNX model** is not implemented; the built-in scorer is a heuristic, and the model judge is optional.
+
+---
+
 ## Repository Structure
 
 ```
@@ -347,7 +397,7 @@ bastion-rag/
 ├── workbench/           Demo UI and scoring tool: run a prompt through the pipeline, compare profiles, measure input strain
 ├── site/                Showcase website with the request trace simulator
 ├── scripts/             Per-module start/stop and integration runners
-├── docs/                SRS specification library (16 documents, v3.0)
+├── docs/                SRS specification library and operator guide
 └── BASTION_OVERVIEW.md  Plain-English architecture guide
 ```
 
@@ -377,9 +427,13 @@ Example source documents (customer, manufacturing, HR records with PII) used by 
 | Navigator SRS v3.0 | [docs/12_module_navigator_srs_v3.md](./docs/12_module_navigator_srs_v3.md) |
 | Anchor SRS v3.0 | [docs/13_module_anchor_srs_v3.md](./docs/13_module_anchor_srs_v3.md) |
 | Tracker SRS v3.0 | [docs/14_module_tracker_srs_v3.md](./docs/14_module_tracker_srs_v3.md) |
-| Honey-token SRS | [docs/20_extension_sentinel_industry_v1.md](./docs/20_extension_sentinel_industry_v1.md) |
-| Multi-tenancy SRS | [docs/21_extension_vault_cloud_llm_v1.md](./docs/21_extension_vault_cloud_llm_v1.md) |
-| Data lineage SRS | [docs/22_extension_navigator_federation_v1.md](./docs/22_extension_navigator_federation_v1.md) |
+| Honey-token SRS | [docs/20_cross_honey_token_srs.md](./docs/20_cross_honey_token_srs.md) |
+| Multi-tenancy SRS | [docs/21_cross_multi_tenancy_srs.md](./docs/21_cross_multi_tenancy_srs.md) |
+| Data lineage SRS | [docs/22_cross_data_lineage_srs.md](./docs/22_cross_data_lineage_srs.md) |
+| Exceptions and user notices | [docs/23_cross_exceptions_and_user_notices.md](./docs/23_cross_exceptions_and_user_notices.md) |
+| Sentinel industry filters | [docs/20_extension_sentinel_industry_v1.md](./docs/20_extension_sentinel_industry_v1.md) |
+| Vault cloud LLM connector | [docs/21_extension_vault_cloud_llm_v1.md](./docs/21_extension_vault_cloud_llm_v1.md) |
+| Navigator federation | [docs/22_extension_navigator_federation_v1.md](./docs/22_extension_navigator_federation_v1.md) |
 | Pipeline execution examples | [docs/pipeline_execution_examples.md](./docs/pipeline_execution_examples.md) |
 | Modular RAG requirements | [docs/31_modular_rag_requirements.md](./docs/31_modular_rag_requirements.md) |
 | Injection defense architecture | [docs/32_injection_defense_architecture.md](./docs/32_injection_defense_architecture.md) |

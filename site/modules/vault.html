@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vault — Bastion-RAG</title>
-  <meta name="description" content="The model never sees real personal data. Vault tokenizes on the way in and restores values, for authorised users only, on the way out.">
+  <meta name="description" content="Personal fields are tokenized before records reach the model, and the tokens are resolved afterwards.">
   <meta name="theme-color" content="#0b0d11">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -34,30 +34,32 @@
     <p class="eyebrow">Module Documentation</p>
     <h1>VAULT</h1>
     <p class="tagline">Two-phase privacy shield</p>
-    <ul class="chips-row"><li><b>Go</b></li><li>REST :8081 · gRPC :9091</li></ul>
-    <p class="lede">The model never sees real personal data. Vault tokenizes on the way in and restores values, for authorised users only, on the way out.</p>
+    <ul class="chips-row"><li><b>Go</b></li><li>REST :8080 · gRPC :9090</li></ul>
+    <p class="lede">Personal fields are tokenized before records reach the model, and the tokens are resolved afterwards.</p>
     <h2><span>01</span> OVERVIEW</h2>
-    <p>Vault replaces sensitive values with structured tokens before the query reaches the LLM, and decodes them after the response returns according to each user&#x27;s access level. Tokens are scoped per tenant, so the same token in two tenants maps to different values.</p>
+    <p>Vault works on records: it replaces each field it classifies as personal data with a token such as <code>TOK:u2g7&hellip;</code>, and resolves tokens later through <code>/v1/vault/resolve-tokens</code>. A free-text field containing personal data is replaced as a whole. Token mappings are scoped by tenant.</p>
     <h2><span>02</span> WHAT IT DOES</h2>
     <ul class="plain">
-      <li><b>PII detection</b> across 30+ entity types: names, emails, phone numbers, national IDs and financial data.</li>
-      <li><b>Structured tokens</b> in the <code>[TYPE_hex6]</code> shape, scoped per tenant.</li>
+      <li><b>PII detection</b> by pattern and field name: Korean names, national IDs and mobile numbers, email, address, card number, date of birth, salary and more.</li>
+      <li><b>Deterministic tokens</b> per tenant, plus HMAC, masking, encryption, generalisation and suppression.</li>
+      <li><b>Encryption at rest:</b> with the SQLite or Postgres token store, originals are encrypted under a KMS data key.</li>
       <li><b>Access control</b> with built-in RBAC and optional OPA (Rego) policy delegation.</li>
       <li><b>K-anonymity</b> enforcement and selective detokenization per user.</li>
       <li><b>Key management</b> through a KMS abstraction (local, AWS, HashiCorp Vault).</li>
-      <li><b>Break-glass</b> access requests with approval, plus a <b>cloud LLM connector</b> that anonymizes payloads before they leave your network.</li>
+      <li><b>Break-glass</b> access requests with approval, plus a <b>cloud LLM connector</b> that anonymizes messages before they leave your network (restoring tokens in the reply does not work yet).</li>
     </ul>
     <h2><span>03</span> WHERE IT SITS</h2>
 <table class="spec">
 <thead><tr><th>Path</th><th>Role</th></tr></thead>
 <tbody>
-<tr><td><b>Input</b></td><td>Phase 1 anonymizes the query: PII becomes tenant-scoped tokens, and decoy (honey-token) values are flagged.</td></tr>
-<tr><td><b>Output</b></td><td>Phase 2 applies access policy to the response and detokenizes only the fields the user is allowed to see.</td></tr>
+<tr><td><b>Input</b></td><td>Phase 1 anonymizes records: personal fields become tenant-scoped tokens.</td></tr>
+<tr><td><b>Output</b></td><td>Phase 2 builds the view a role may see and resolves tokens; registered decoy values that pass through de-anonymization are reported.</td></tr>
 </tbody></table>
     <h2><span>04</span> RUN IT</h2>
     <pre class="code"><code>export VAULT_AUTH_JWT_SECRET=$(openssl rand -hex 32)   # &gt;= 32 bytes, required
 export VAULT_KMS_LOCAL_MASTER_KEY=$(openssl rand -hex 32)
 cd vault &amp;&amp; go run ./cmd/vault server -c configs/vault.yaml   # or: make start-vault from the repo root</code></pre>
+    <p class="note"><b>Ports.</b> Vault listens on :8080 and :9090, the same as Sentinel. To run both, set <code>VAULT_SERVER_HTTP_PORT=8081</code> and <code>VAULT_SERVER_GRPC_PORT=9095</code>.</p>
     <h2><span>05</span> EXAMPLE: ANONYMIZE RECORDS</h2>
     <pre class="code"><code>POST /v1/vault/anonymize
 Authorization: Bearer &lt;token&gt;
@@ -85,7 +87,8 @@ Content-Type: application/json
 <thead><tr><th>Method</th><th>Path</th><th>Purpose</th></tr></thead>
 <tbody>
 <tr><td><code>POST</code></td><td><code>/v1/vault/anonymize</code></td><td>Anonymize records by data category</td></tr>
-<tr><td><code>POST</code></td><td><code>/v1/vault/deanonymize</code></td><td>Resolve tokens back to values (access-controlled)</td></tr>
+<tr><td><code>POST</code></td><td><code>/v1/vault/resolve-tokens</code></td><td>Resolve tokens back to values</td></tr>
+<tr><td><code>POST</code></td><td><code>/v1/vault/deanonymize</code></td><td>Decrypt <code>ENC:</code> values</td></tr>
 <tr><td><code>POST</code></td><td><code>/v1/vault/classify</code></td><td>Classify data category</td></tr>
 <tr><td><code>POST</code></td><td><code>/v1/vault/detect-pii</code></td><td>Detect PII in text</td></tr>
 <tr><td><code>POST</code></td><td><code>/v1/vault/k-anonymity/validate</code></td><td>Validate k-anonymity</td></tr>

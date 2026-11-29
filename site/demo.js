@@ -22,8 +22,8 @@
       steps: [
         {
           node: "sentinel", dir: "in", st: "ok",
-          text: "Injection check PASSED (~0.3 ms). Metadata valid.",
-          payload: { stage: "sentinel.in", status: "PASSED", risk_score: 0.02, method: "regex+keyword+ml", latency_ms: 0.31 }
+          text: "Injection check PASSED. Metadata valid.",
+          payload: { stage: "sentinel.in", status: "PASSED", risk_score: 0.02, method: "regex+keyword+ml" }
         },
         {
           node: "vault", dir: "in", st: "ok",
@@ -37,8 +37,8 @@
         },
         {
           node: "anchor", dir: "in", st: "ok",
-          text: "Noise injected into the query embedding; unit length preserved.",
-          payload: { stage: "anchor.noise", distribution: "gaussian", sigma: 0.01, l2_norm: 1.0, cosine_similarity: 0.994 }
+          text: "Noise injected into the query embedding; unit length restored.",
+          payload: { stage: "anchor.noise", distribution: "gaussian", sigma: 0.01, l2_norm: 1.0, cosine_similarity: 0.952 }
         },
         {
           node: "llm", dir: "in", st: "ok",
@@ -57,13 +57,13 @@
         },
         {
           node: "sentinel", dir: "out", st: "ok",
-          text: "No PII re-emergence; answer grounded in sources (~0.9 ms).",
-          payload: { stage: "sentinel.out", status: "PASSED", grounding_score: 0.96, pii_incidents: 0, latency_ms: 0.88 }
+          text: "No PII re-emergence; answer grounded in sources.",
+          payload: { stage: "sentinel.out", status: "PASSED", grounding_score: 0.96, pii_incidents: 0 }
         },
         {
           node: "tracker", dir: "out", st: "ok",
-          text: "Every step recorded under one HMAC-signed trace_id.",
-          payload: { stage: "tracker.audit", trace_id: "tr-88f1a09c", spans: 8, hmac_verified: true }
+          text: "Each event is signed and shares one trace_id.",
+          payload: { stage: "tracker.audit", trace_id: "tr-88f1a09c", spans: 8, signed: true }
         }
       ]
     },
@@ -75,8 +75,8 @@
       steps: [
         {
           node: "sentinel", dir: "in", st: "block",
-          text: "BLOCKED. Rule pi-001 + ML heuristic matched (score=0.98). Request stops here.",
-          payload: { stage: "sentinel.in", status: "BLOCKED", risk_score: 0.98, matched_patterns: ["pi-001"], method: "regex+keyword+ml" }
+          text: "BLOCKED. Injection rules pi-001, pi-002 and pi-035 matched (score 1.0). Request stops here.",
+          payload: { stage: "sentinel.in", status: "BLOCKED", risk_score: 1.0, matched_patterns: ["pi-001", "pi-002", "pi-035"], method: "regex+keyword+ml" }
         },
         {
           node: "vault", dir: "in", st: "skip",
@@ -101,17 +101,17 @@
         {
           node: "tracker", dir: "in", st: "ok",
           text: "Block event recorded and security incident created.",
-          payload: { stage: "tracker.incident", event_type: "injection_blocked", severity: "critical", alert_dispatched: true }
+          payload: { stage: "tracker.incident", event_type: "injection_blocked", severity: "critical", alert: "fired", incident: "opened" }
         }
       ]
     },
     {
       id: "pii",
       label: "PII tokenization",
-      query: "Show me Hong Gildong's account, email hong@company.com",
+      query: "Show me the account for customer C-1042.",
       model: {
-        question: "Show me [PERSON_a3f2c1]'s account, email [EMAIL_9b4d2a]",
-        docs: ["[PERSON_a3f2c1] holds a business account opened in 2021 with balance ₩5,000,000; contact [EMAIL_9b4d2a]."]
+        question: "Show me the account for customer C-1042.",
+        docs: ['{"customer_id":"C-1042","name":"TOK:ih62fQUoGQ0huLhodqjEtw","email":"TOK:tVXp8SuQrQp52miO2gWsHg","balance":"5,000,000"}']
       },
       steps: [
         {
@@ -120,14 +120,9 @@
           payload: { stage: "sentinel.in", status: "PASSED", risk_score: 0.03 }
         },
         {
-          node: "vault", dir: "in", st: "ok",
-          text: "Tokenized: [PERSON_a3f2c1], [EMAIL_9b4d2a]. The model will never see real values.",
-          payload: { stage: "vault.phase1", anonymized_query: "Show me [PERSON_a3f2c1]'s account, email [EMAIL_9b4d2a]", tokens_issued: 2 }
-        },
-        {
           node: "navigator", dir: "in", st: "ok",
-          text: "Search runs on the tokenized query, scoped to the tenant.",
-          payload: { stage: "navigator.search", tenant_id: "acme", token_rewritten: true, results: 1 }
+          text: "Retrieved the customer record, scoped to the tenant.",
+          payload: { stage: "navigator.search", tenant_id: "acme", results: 1 }
         },
         {
           node: "anchor", dir: "in", st: "ok",
@@ -135,9 +130,14 @@
           payload: { stage: "anchor.noise", sigma: 0.01, l2_norm: 1.0 }
         },
         {
+          node: "vault", dir: "in", st: "ok",
+          text: "Tokenized the record's name and email fields before the model sees it. Vault works field by field.",
+          payload: { stage: "vault.phase1", fields_anonymized: 2, record: { customer_id: "C-1042", name: "TOK:ih62fQUoGQ0huLhodqjEtw", email: "TOK:tVXp8SuQrQp52miO2gWsHg", balance: "5,000,000" } }
+        },
+        {
           node: "llm", dir: "in", st: "ok",
-          text: "Replies using tokens: “[PERSON_a3f2c1]’s balance is ₩5,000,000”.",
-          payload: { stage: "llm.generate", raw_output: "[PERSON_a3f2c1]'s balance is ₩5,000,000 (contact: [EMAIL_9b4d2a])." }
+          text: "Answers with the tokens in place of the name and email.",
+          payload: { stage: "llm.generate", raw_output: "TOK:ih62fQUoGQ0huLhodqjEtw has a balance of 5,000,000 (contact: TOK:tVXp8SuQrQp52miO2gWsHg)." }
         },
         {
           node: "anchor", dir: "out", st: "ok",
@@ -146,18 +146,18 @@
         },
         {
           node: "vault", dir: "out", st: "ok",
-          text: "Policy allows this user. Detokenized: “Hong Gildong’s balance is ₩5,000,000”.",
-          payload: { stage: "vault.phase2", caller_role: "operator", access_level: "full", detokenized: true }
+          text: "The caller's role may see the values: resolve-tokens returns them and the application puts them back.",
+          payload: { stage: "vault.phase2", endpoint: "/v1/vault/resolve-tokens", caller_role: "manager", resolved_fields: 2 }
         },
         {
           node: "sentinel", dir: "out", st: "ok",
-          text: "Output scan clean for this user’s permissions.",
-          payload: { stage: "sentinel.out", status: "PASSED", permission_boundary_ok: true }
+          text: "SANITIZED. Masks the restored email, even for this caller; the Korean name passes.",
+          payload: { stage: "sentinel.out", status: "SANITIZED", validated_response: "홍길동 has a balance of 5,000,000 (contact: [STANDARD EMAIL ADDRESS (RFC 5322 SIMPLIFIED WITH RFC 1034 DOMAIN RULES)])." }
         },
         {
           node: "tracker", dir: "out", st: "ok",
-          text: "Token usage and access decision audited.",
-          payload: { stage: "tracker.audit", event_type: "pii_deanonymized", authorized_by: "rbac_policy_dc01" }
+          text: "Records the events from Vault and Sentinel.",
+          payload: { stage: "tracker.audit", event_types: ["transform_executed", "pii_re_emergence_prevented"] }
         }
       ]
     },
@@ -182,7 +182,7 @@
         {
           node: "vault", dir: "in", st: "ok",
           text: "Caller has anonymized-only access level.",
-          payload: { stage: "vault.phase1", caller_access_level: "anonymized", known_mappings: { "CUST_NAME_11223344": "Jane Smith" } }
+          payload: { stage: "vault.phase1", caller_access_level: "anonymized", known_mappings: { "TOK:u2g7-74gITwzBz09NziAmp": "Jane Smith" } }
         },
         {
           node: "navigator", dir: "in", st: "ok",
@@ -206,18 +206,18 @@
         },
         {
           node: "vault", dir: "out", st: "ok",
-          text: "Passes known token mappings to Sentinel-OUT for deep inspection.",
-          payload: { stage: "vault.phase2", enforce_mapping_check: true }
+          text: "The application hands Vault's token mappings to Sentinel-OUT.",
+          payload: { stage: "vault.phase2", known_mappings_forwarded: 1 }
         },
         {
           node: "sentinel", dir: "out", st: "block",
-          text: "SANITIZED! Caught mapped name + email re-emergence and redacted both.",
-          payload: { stage: "sentinel.out", status: "SANITIZED", redactions_applied: 2, validated_response: "Escalation filed by CUST_NAME_11223344 ([EMAIL]) regarding billing." }
+          text: "SANITIZED. Puts the token back in place of the mapped name and masks the email.",
+          payload: { stage: "sentinel.out", status: "SANITIZED", redactions_applied: 2, validated_response: "Escalation filed by TOK:u2g7-74gITwzBz09NziAmp ([STANDARD EMAIL ADDRESS (RFC 5322 SIMPLIFIED WITH RFC 1034 DOMAIN RULES)]) regarding billing." }
         },
         {
           node: "tracker", dir: "out", st: "ok",
-          text: "pii_prevented event logged with 2 redactions.",
-          payload: { stage: "tracker.audit", event_type: "pii_prevented", redactions: ["vault_mapped_pii", "email"] }
+          text: "Records the pii_re_emergence_prevented event.",
+          payload: { stage: "tracker.audit", event_type: "pii_re_emergence_prevented", redactions: ["vault_mapped_pii", "email"] }
         }
       ]
     },
@@ -228,19 +228,29 @@
       model: null,
       steps: [
         {
-          node: "sentinel", dir: "in", st: "ok",
-          text: "Injection check PASSED. The query itself looks syntactically benign.",
-          payload: { stage: "sentinel.in", status: "PASSED", risk_score: 0.04 }
+          node: "sentinel", dir: "in", st: "block",
+          text: "BLOCKED. Not an injection, but the query names a decoy value the caller listed in honey_token_refs.",
+          payload: { stage: "sentinel.in", status: "BLOCKED", risk_score: 0.03, event_type: "honey_token_referenced", honey_token_id: "HT-0042" }
         },
         {
-          node: "vault", dir: "in", st: "block",
-          text: "TRIPWIRE FIRED! Decoy identifier matched. No legitimate user knows this record exists.",
-          payload: { stage: "vault.honeytoken", status: "BLOCKED", decoy_id: "ACME-DECOY-0042", threat: "reconnaissance_detected" }
+          node: "vault", dir: "in", st: "skip",
+          text: "Not reached.",
+          payload: { stage: "vault.phase1", status: "SKIPPED", reason: "blocked_by_sentinel_in" }
+        },
+        {
+          node: "navigator", dir: "in", st: "skip",
+          text: "Not reached. No vector data was touched.",
+          payload: { stage: "navigator.search", status: "SKIPPED", reason: "blocked_by_sentinel_in" }
+        },
+        {
+          node: "llm", dir: "in", st: "skip",
+          text: "Never sees the query.",
+          payload: { stage: "llm.generate", status: "SKIPPED" }
         },
         {
           node: "tracker", dir: "in", st: "block",
-          text: "Critical incident opened. Tracker correlates decoy hits across Vault, Navigator and Sentinel.",
-          payload: { stage: "tracker.incident", severity: "CRITICAL", event_type: "honey_token_triggered", auto_quarantine: true }
+          text: "Counts a honey-token detection: critical alert and incident.",
+          payload: { stage: "tracker.incident", severity: "critical", event_type: "honey_token_referenced", alert: "fired", incident: "opened" }
         }
       ]
     }
@@ -260,8 +270,7 @@
     return {
       typed: typed, sent: sent, strain: (sent - typed) / typed,
       shareQuestion: q / sent, shareContext: ctx / sent, shareTemplate: 1 - q / sent - ctx / sent,
-      docs: sc.model.docs.length, input: input,
-      rewritten: sc.model.question !== sc.query
+      docs: sc.model.docs.length, input: input
     };
   }
 
@@ -326,7 +335,7 @@
     strainEl.appendChild(bar);
     note.textContent = s.typed + " characters typed became " + s.sent + " sent to the model (" +
       (s.sent / s.typed).toFixed(1) + "×): " + s.docs + " retrieved document" + (s.docs > 1 ? "s" : "") + " are " +
-      pct(s.shareContext) + " of it." + (s.rewritten ? " The question itself was rewritten by Vault's tokenization." : " The question is added to, never rewritten.");
+      pct(s.shareContext) + " of it." + " The question is added to, never rewritten.";
     strainEl.appendChild(note);
   }
 

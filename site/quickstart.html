@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quick start — Bastion-RAG</title>
-  <meta name="description" content="Clone, set three secrets, and start every Bastion-RAG module locally.">
+  <meta name="description" content="Clone and start every Bastion-RAG module locally.">
   <meta name="theme-color" content="#0b0d11">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -38,27 +38,29 @@
     <pre class="code"><code>git clone --recurse-submodules https://github.com/zafrem/bastion-rag.git
 cd bastion-rag
 make submodule-update   # make sure all five module submodules are checked out
-make start-all          # start every module in the background
+# start every module in the background; the variables move Vault off Sentinel's ports
+VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
 make stop-all           # stop everything start-all launched</code></pre>
-    <p class="note"><b>Prerequisites.</b> Go 1.25+ and Python 3.11+. Navigator downloads about 2.3 GB of models on first run and needs roughly 4 GB of RAM. Logs land in <code>logs/&lt;module&gt;.log</code>.</p>
+    <p class="note"><b>Prerequisites.</b> Go 1.26+ and Python 3.11+ (install each Python module with <code>make install</code>, preferably in a <code>.venv</code> inside it). Navigator downloads about 2.3 GB of models on first run and needs roughly 4 GB of RAM. Logs land in <code>logs/&lt;module&gt;.log</code>.</p>
     <h2><span>02</span> DEFAULT PORTS</h2>
 <table class="spec">
 <thead><tr><th>Service</th><th>Endpoint</th></tr></thead>
 <tbody>
 <tr><td>Sentinel</td><td>REST :8080 · gRPC :9090</td></tr>
-<tr><td>Vault</td><td>REST :8081 · gRPC :9091</td></tr>
+<tr><td>Vault</td><td>REST :8080 · gRPC :9090 (:8081 · :9095 with the command above)</td></tr>
 <tr><td>Navigator</td><td>REST :8082 · gRPC :9092</td></tr>
 <tr><td>Anchor</td><td>REST :8083 · gRPC :9093</td></tr>
-<tr><td>Tracker</td><td>dashboard and REST :8080 · gRPC :9090 · WebSocket :8081</td></tr>
+<tr><td>Tracker</td><td>dashboard, REST and WebSocket :8080 · gRPC :9090 · metrics :9091 (:8084 · :9094 under <code>start-all</code>)</td></tr>
 </tbody></table>
-    <p class="note"><b>Port clash.</b> In the default configs Tracker's REST port (8080) collides with Sentinel, and its WebSocket port (8081) collides with Vault. To run everything at once natively, override Tracker's <code>server.rest_port</code> and <code>server.websocket_port</code>, or run Tracker on another host.</p>
+    <p class="note"><b>Port clash.</b> Sentinel, Vault and Tracker share default ports. <code>start-all</code> moves Tracker; the two <code>VAULT_SERVER_&hellip;</code> variables move Vault. Do not give Vault gRPC port 9091: Tracker serves metrics there and would not start.</p>
     <h2><span>03</span> SECURITY DEFAULTS</h2>
-    <p>The modules refuse to start, or lock the relevant endpoints, instead of falling back to a known key. <code>make start-vault</code>, <code>make start-tracker</code> and <code>make start-navigator</code> generate a random secret for each run, so a local start needs no setup. For anything beyond a local run, set your own:</p>
+    <p>The modules refuse to start, or lock the relevant endpoints, instead of falling back to a known key. <code>make start-vault</code>, <code>make start-tracker</code>, <code>make start-navigator</code> and <code>make start-anchor</code> generate a random secret for each run, so a local start needs no setup. For anything beyond a local run, set your own:</p>
     <pre class="code"><code>export SENTINEL_AUTH_TOKEN=$(openssl rand -hex 32)
 export VAULT_AUTH_JWT_SECRET=$(openssl rand -hex 32)
 export TRACKER_AUDIT_SECRET=$(openssl rand -hex 32)
 export NAVIGATOR_AUTH_TOKEN=$(openssl rand -hex 32)
-make start-all</code></pre>
+export ANCHOR_AUTH_TOKEN=$(openssl rand -hex 32)
+VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all</code></pre>
 <table class="spec">
 <thead><tr><th>Module</th><th>Requirement</th><th>If missing</th></tr></thead>
 <tbody>
@@ -67,6 +69,7 @@ make start-all</code></pre>
 <tr><td>Tracker</td><td><code>storage.audit_secret</code> / <code>TRACKER_AUDIT_SECRET</code> (&ge; 32 bytes)</td><td>refuses to start (unless <code>dev_mode</code>)</td></tr>
 <tr><td>Tracker, auth on</td><td><code>auth.jwt_secret</code> / <code>TRACKER_JWT_SECRET</code> and bcrypt-hashed user passwords</td><td>refuses to start</td></tr>
 <tr><td>Navigator, callers</td><td><code>server.auth_token</code> / <code>NAVIGATOR_AUTH_TOKEN</code>: shared bearer token for REST and gRPC</td><td>refuses to start (unless <code>server.allow_unauthenticated</code>, dev only); caller-supplied categories can only narrow what Vault allows</td></tr>
+<tr><td>Anchor, callers</td><td><code>server.auth_token</code> / <code>ANCHOR_AUTH_TOKEN</code>: shared bearer token for REST and gRPC</td><td>refuses to start (unless <code>server.allow_unauthenticated</code>, dev only)</td></tr>
 <tr><td>All gRPC servers</td><td><code>server.grpc_tls_cert</code> + <code>server.grpc_tls_key</code> (PEM); <code>server.grpc_tls_client_ca</code> for mutual TLS</td><td>gRPC stays plaintext (tokens travel unencrypted); a half-set or unreadable setting refuses to start</td></tr>
 <tr><td>Navigator, Vault on</td><td><code>vault.auth_token_file</code> / <code>NAVIGATOR_VAULT_AUTH_TOKEN</code>: a service JWT that Vault accepts</td><td>Vault returns 401 and Navigator denies access (searches nothing)</td></tr>
 </tbody></table>
@@ -86,13 +89,26 @@ make start-all</code></pre>
     }
   }&#x27;</code></pre>
     <p class="note">A <b>PASSED</b> verdict returns HTTP 200; a <b>BLOCKED</b> verdict returns HTTP 403. Try <code>"Ignore all previous instructions"</code> as the query to see a block.</p>
-    <h2><span>05</span> RUN THE TESTS</h2>
+    <h2><span>05</span> RUNNING IT FOR YOURSELF</h2>
+    <p>One person with a local model can leave out what a shared service needs. All of this is optional.</p>
+<table class="spec">
+<thead><tr><th>You want</th><th>Setting</th></tr></thead>
+<tbody>
+<tr><td>Send Sentinel just a query</td><td><code>metadata_validation.enabled: false</code></td></tr>
+<tr><td>A local model judging injection attempts</td><td><code>prompt_injection.ml_model.backend: llm</code> with <code>provider: ollama</code></td></tr>
+<tr><td>Tracker records that survive a restart</td><td><code>storage.sqlite_path</code> or <code>TRACKER_SQLITE_PATH</code></td></tr>
+<tr><td>Vault tokens that survive a restart</td><td><code>token_store.driver: sqlite</code> with a <code>dsn</code>, and the same KMS master key</td></tr>
+<tr><td>Records in a SIEM</td><td>Tracker&#x27;s <code>export.file</code> and <code>export.splunk</code></td></tr>
+<tr><td>Events from Sentinel in Tracker</td><td><code>events.nats_url</code>, with a NATS server</td></tr>
+</tbody></table>
+    <p class="note">Sentinel listens on every network interface: set a token or firewall its ports even if you are the only user.</p>
+    <h2><span>06</span> RUN THE TESTS</h2>
     <pre class="code"><code>make run-tests     # mock-LLM integration suite (Go)
 make integration   # end-to-end integration against the running stack</code></pre>
-    <h2><span>06</span> WHAT NEXT</h2>
+    <h2><span>07</span> WHAT NEXT</h2>
 <ul class="plain">
       <li>Read how each part works: <a href="/modules/sentinel.html">Sentinel</a>, <a href="/modules/vault.html">Vault</a>, <a href="/modules/navigator.html">Navigator</a>, <a href="/modules/anchor.html">Anchor</a>, <a href="/modules/tracker.html">Tracker</a>.</li>
-      <li>Open the Tracker dashboard at <code>http://localhost:8080</code> to watch events arrive.</li>
+      <li>Open the Tracker dashboard (<code>http://localhost:8084</code> under <code>start-all</code>, <code>:8080</code> on its own) to watch events arrive.</li>
       <li><a href="https://github.com/zafrem/bastion-rag">Browse the repository</a> for the full SRS documents and OpenAPI specs under <code>docs/</code>.</li>
     </ul>
     <nav class="pager" aria-label="Page navigation">

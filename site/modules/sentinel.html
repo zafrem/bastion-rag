@@ -37,15 +37,16 @@
     <ul class="chips-row"><li><b>Go</b></li><li>REST :8080 · gRPC :9090</li></ul>
     <p class="lede">First and last line of defence. The same engine screens queries on the way in and responses on the way out.</p>
     <h2><span>01</span> OVERVIEW</h2>
-    <p>Sentinel validates traffic in both directions with one engine and two configurations, which avoids input and output rules drifting apart over time. It adds roughly 0.3 ms on the input path and 0.9 ms on the output path including HTTP overhead.</p>
+    <p>Sentinel validates traffic in both directions with one engine and two configurations, which avoids input and output rules drifting apart over time. In an engine-only benchmark on one Apple M6 laptop, a short input check took about 35 &micro;s and a 9,000-character one about 9 ms.</p>
     <h2><span>02</span> WHAT IT DOES</h2>
     <ul class="plain">
-      <li><b>Prompt-injection detection</b> with regex and keyword rules and a configurable scoring method.</li>
+      <li><b>Prompt-injection detection</b> with regex and keyword rules, a built-in heuristic scorer, and optionally a language model as judge (for example through Ollama).</li>
       <li><b>Metadata validation</b> for tenant ID, user ID, context ID and timestamp before any data is touched.</li>
-      <li><b>Industry rulesets</b> (HIPAA, GDPR, ITAR, PCI) through a pluggable filter registry, with per-tenant overrides.</li>
+      <li><b>Industry filters</b> (HIPAA, GDPR, ITAR, PCI) on every input path: block, redact or flag, with per-tenant lists.</li>
       <li><b>Output checks:</b> PII re-emergence, hallucination against the retrieved source documents, and output permission filters.</li>
-      <li><b>Honey-token detection</b> in queries and responses, using references supplied by the orchestrator.</li>
-      <li><b>Hot reload</b> of rules via SIGHUP or <code>POST /v1/config/reload</code>.</li>
+      <li><b>Honey-token detection</b> in queries and responses, using values supplied by the caller. A response that leaks one is blocked and withheld.</li>
+      <li><b>Hot reload</b> of rules via SIGHUP or <code>POST /v1/config/reload</code>. Unknown or broken settings are refused.</li>
+      <li><b>Optional checks:</b> a single user can switch off metadata validation, and injection detection, output validation and metrics have their own switches.</li>
     </ul>
     <h2><span>03</span> WHERE IT SITS</h2>
 <table class="spec">
@@ -74,6 +75,7 @@ go run ./cmd/sentinel server   # built-in defaults; add --config &lt;file&gt; to
   }&#x27;
 # A PASSED verdict returns HTTP 200; a BLOCKED verdict returns HTTP 403.</code></pre>
     <p class="note">The Authorization header is only needed when <code>server.auth_token</code> (or <code>SENTINEL_AUTH_TOKEN</code>) is set. The timestamp must be within an hour of server time.</p>
+    <p class="note"><b>Just for you?</b> Set <code>metadata_validation.enabled: false</code> and send only a query. Sentinel listens on every network interface, so still set a token or firewall its ports. Events reach Tracker only when <code>events.nats_url</code> is set.</p>
     <h2><span>06</span> SECURITY SETTINGS</h2>
     <pre class="code"><code>server:
   rest_port: 8080

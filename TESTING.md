@@ -132,16 +132,15 @@ unaffected; it uses built-in demo settings and is for local use only.
 | Module    | REST | gRPC | Other |
 |-----------|------|------|-------|
 | Sentinel  | 8080 | 9090 | |
-| Vault     | 8081 | 9091 | |
+| Vault     | 8080 | 9090 | `VAULT_SERVER_HTTP_PORT` / `VAULT_SERVER_GRPC_PORT` change them |
 | Navigator | 8082 | 9092 | |
 | Anchor    | 8083 | 9093 | |
-| Tracker   | 8080 | 9090 | WebSocket 8081 · metrics 9091 · dashboard served at REST `:8080/` |
+| Tracker   | 8080 | 9090 | metrics 9091 · dashboard and WebSocket (`/ws/events`) on the REST port |
 
-> **Port conflict:** in the standalone configs Tracker's REST (`8080`) collides with
-> Sentinel (`8080`). `make start-all` automatically sets `TRACKER_REST_PORT=8084`
-> and `TRACKER_GRPC_PORT=9094` so all five modules run simultaneously without
-> port collisions. When starting Tracker manually alongside Sentinel, set
-> `TRACKER_REST_PORT` / `TRACKER_GRPC_PORT` or update `tracker/config/config.yaml`.
+> **Port conflict:** Sentinel, Vault and Tracker share default ports. `make start-all`
+> moves only Tracker (REST `8084`, gRPC `9094`), so run
+> `VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all`.
+> Do not use `9091` for Vault: Tracker serves its metrics there and would not start.
 
 The operator dashboard (audit, metrics, live flow) is served entirely by **Tracker**
 at http://localhost:8080 (the same port as its REST API) — there is no separate UI

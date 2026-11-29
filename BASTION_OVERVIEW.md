@@ -15,7 +15,7 @@ When your organisation uses an AI assistant powered by your own documents and da
 
 **Bastion-RAG is the security layer that sits around your AI and makes sure none of those things happen.**
 
-It works silently in the background. Users ask questions normally. Bastion-RAG checks every request going *in* to the AI, and every response coming *back out* — in under 2 milliseconds of added delay.
+It works silently in the background. Users ask questions normally. Bastion-RAG checks every request going *in* to the AI, and every response coming *back out* .
 
 ---
 
@@ -68,7 +68,7 @@ Sentinel reads every question before the AI sees it, and reads every answer befo
 ### 🔐 Vault — The Privacy Shield
 
 **What it does in plain terms:**
-Vault replaces all personal information with coded tokens before the AI ever sees a query. The AI works with `KR_NAME_8f3d2a` instead of `Hong Gildong`. It works with `EMAIL_c3a91f` instead of `hong@naver.com`. Only Vault knows how to translate back.
+Vault replaces the personal fields of a record with coded tokens before the record reaches the AI: the AI works with something like `TOK:u2g7…` instead of a name or an email address, and Vault can translate it back. It works field by field; a free-text field containing personal data is replaced as a whole.
 
 ```
   What the user types:   "Show me Hong Gildong's balance, email hong@naver.com"
@@ -153,7 +153,7 @@ POST /v1/monitor/checkpoints/{checkpoint_id}/decide
 {"decision": "approve", "notes": "Reviewed — request is legitimate"}
 ```
 
-Real-time updates (new steps and checkpoint decisions) are pushed over the existing WebSocket connection (`ws://tracker:8081/ws/events`), so operator dashboards update without polling.
+Real-time updates (new steps and checkpoint decisions) are pushed over the existing WebSocket connection (`/ws/events`, on Tracker's REST port), so operator dashboards update without polling.
 
 ---
 
@@ -165,7 +165,7 @@ Bastion-RAG plants invisible decoy records inside the data — fake customers, f
 
 If anyone queries a honey-token, it means only one thing: they have prior knowledge of data they should not know about. That's evidence of a breach that already happened.
 
-Bastion-RAG detects honey-token references at every layer — in the question, in the search results, and in the AI's response — and correlates them. A single trigger might be coincidence. The same user triggering multiple layers simultaneously is a confirmed intrusion.
+Sentinel checks questions and answers for the decoy values it is given, Navigator reports decoys among search results, Vault reports them when records are de-anonymized, and Tracker raises an alert and opens an incident.
 
 ### 🏢 Multi-Tenant Isolation
 
@@ -181,17 +181,7 @@ Multiple Bastion-RAG deployments can collaborate on searches across different da
 
 ## Performance
 
-Security does not mean slow. Bastion-RAG's protection adds approximately **1–3 milliseconds** to each round-trip, measured across all five modules in production conditions. For comparison, a typical internet round-trip to a cloud AI provider takes 200–800 milliseconds.
-
-| Stage | Typical Latency |
-|---|---|
-| Input security check (Sentinel-IN) | ~0.3 ms |
-| Document search (Navigator) | depends on your database |
-| Output security check (Sentinel-OUT) | ~0.9 ms |
-| **Total Bastion-RAG overhead** | **~1–3 ms** |
-| *(Real LLM call, not included)* | *(200–800 ms)* |
-
-The AI call itself takes hundreds of milliseconds. Bastion-RAG's entire security wrapper is less than 1% of that.
+Only the Sentinel engine has been timed: on one laptop, a short input check takes well under a tenth of a millisecond, and a 9,000-character one about 9 milliseconds. The delay of all five modules together has not been measured. See the [README](./README.md#performance).
 
 ---
 
@@ -205,7 +195,7 @@ This was verified in testing:
 Sentinel alone    → stops injection attacks ✅
 Navigator alone   → returns isolated search results ✅
 Full pipeline     → all protections stacked ✅
-Tracker offline   → data still flows, events buffer ✅
+Tracker offline   → data still flows; events sent meanwhile are lost ✅
 ```
 
 ---
@@ -244,7 +234,7 @@ Bastion-RAG is a polyglot system — different modules use the language best sui
 | Vault | Go | Cryptographic operations and key management |
 | Navigator | Python | In-process AI model serving for vector search |
 | Anchor | Python | Numerical computing for noise and bias analysis |
-| Tracker | Go + React | Event aggregation and real-time dashboard |
+| Tracker | Go | Event aggregation and real-time dashboard |
 
 All modules communicate over gRPC (for speed) and REST (for compatibility). Events flow through NATS, a lightweight message bus. The system supports AWS KMS, HashiCorp Vault, and local key management.
 
@@ -252,7 +242,7 @@ All modules communicate over gRPC (for speed) and REST (for compatibility). Even
 
 ## The One-Sentence Summary
 
-**Bastion-RAG is a security wrapper for AI systems that checks every question on the way in and every answer on the way out, protects personal data throughout, keeps customers isolated from each other, and provides complete audit visibility — all in under 3 milliseconds.**
+**Bastion-RAG is a security wrapper for AI systems that checks every question on the way in and every answer on the way out, protects personal data throughout, keeps customers isolated from each other, and records what happened for audit.**
 
 ---
 
@@ -260,10 +250,10 @@ All modules communicate over gRPC (for speed) and REST (for compatibility). Even
 
 ```bash
 # Start the full Bastion-RAG stack (each module as its own process)
-make start-all
+VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
 
 # Open the live operations dashboard (served by Tracker)
-open http://localhost:8080
+open http://localhost:8084
 
 # Run the end-to-end integration suite
 make integration

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bastion RAG — Defense-in-Depth Security for RAG Pipelines</title>
-  <meta name="description" content="Bastion RAG wraps Retrieval-Augmented Generation pipelines with bidirectional security: prompt-injection defense, format-preserving PII tokenization, tenant-isolated search, embedding privacy, and tamper-evident audit.">
+  <meta name="description" content="Bastion RAG wraps Retrieval-Augmented Generation pipelines with bidirectional security: prompt-injection defense, PII tokenization, tenant-isolated search, embedding noise, and signed audit records.">
   <meta name="theme-color" content="#0b0d11">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -34,27 +34,27 @@
       <div class="hero-badges">
         <span class="pill">Security Engineering Study</span>
         <span class="pill">Bidirectional RAG Guardrails</span>
-        <span class="pill">mTLS &amp; JWT Zero-Trust</span>
+        <span class="pill">JWT &amp; mTLS Options</span>
       </div>
       <h1>Defense-in-depth governance for RAG pipelines.</h1>
       <p class="tagline">We don&rsquo;t block data. We govern its safe flow.</p>
-      <p class="lede">Bastion RAG is a modular security architecture that wraps Retrieval-Augmented Generation pipelines in both directions &mdash; screening queries, anonymizing PII, enforcing pre-search tenant isolation, protecting embeddings on the way in, and verifying grounding and permissions on the way out.</p>
+      <p class="lede">Bastion RAG is a modular security architecture that wraps Retrieval-Augmented Generation pipelines in both directions &mdash; screening queries, tokenizing personal fields, filtering by tenant before search and adding noise to embeddings on the way in, and checking grounding and permissions on the way out.</p>
 
       <aside class="study-callout" aria-label="Author note on security study">
         <div class="study-callout-head">
           <span class="study-badge">Author&rsquo;s Note</span>
           <span class="study-sub">Why I started this repository</span>
         </div>
-        <p>I started <strong>Bastion RAG</strong> to study AI and systems security from first principles. Rather than treating LLM security as a single prompt wrapper, I wanted to design, implement, and test concrete controls across the entire retrieval lifecycle: prompt-injection heuristics, format-preserving PII tokenization, pre-filter tenant isolation, differential privacy on embeddings, HMAC-chained audit logs, and mTLS/JWT zero-trust service boundaries. <a href="#study">Read the engineering study notes &rarr;</a></p>
+        <p>I started <strong>Bastion RAG</strong> to study AI and systems security from first principles. Rather than treating LLM security as a single prompt wrapper, I wanted to design, implement, and test concrete controls across the entire retrieval lifecycle: prompt-injection heuristics, deterministic PII tokenization, pre-filter tenant isolation, noise injection on embeddings, HMAC-signed audit records, and JWT/mTLS service authentication. <a href="#study">Read the engineering study notes &rarr;</a></p>
       </aside>
 
       <div class="term-window" aria-label="Example pipeline trace output">
         <div class="term-bar" aria-hidden="true">
           <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">bastion-pipeline &middot; trace_id=7f9a-4c12-b80e</span>
+          <span class="term-title">illustrative trace &middot; trace_id=7f9a-4c12-b80e</span>
           <span class="term-mode">mode: enforce</span>
         </div>
-        <pre class="term"><span class="dim">$</span> <span id="typed" data-lines='["sentinel.in(query)       → PASS       0.3ms  risk=0.02  norm=NFC","vault.anonymize(pii)     → 2 tokens   1.8ms  [PERSON_a3f2, EMAIL_9b4d]","navigator.search(tenant) → 8 hits     9.4ms  pre_filter=acme  fusion=RRF","anchor.noise(embedding)  → σ=0.01     0.6ms  l2_norm=1.000  cos_sim=0.994","sentinel.out(response)   → VERIFIED   0.9ms  vault_map=clean  grounded=true"]'>sentinel.in(query)       → PASS       0.3ms  risk=0.02  norm=NFC</span><span class="cursor">&#9612;</span></pre>
+        <pre class="term"><span class="dim">$</span> <span id="typed" data-lines='["sentinel.in(query)        → PASS       risk=0.02  norm=NFC","navigator.search(tenant)  → 8 hits     pre_filter=acme  fusion=RRF","anchor.noise(embedding)   → σ=0.01     l2_norm=1.000  cos_sim=0.95","vault.anonymize(record)   → 2 fields   name=TOK:ih62…  email=TOK:tVXp…","sentinel.out(response)    → PASSED     grounded=true"]'>sentinel.in(query)        → PASS       risk=0.02  norm=NFC</span><span class="cursor">&#9612;</span></pre>
       </div>
 
       <div class="cta">
@@ -69,7 +69,7 @@
         <span class="sec-num">01</span>
         <h2>Threat Model</h2>
       </div>
-      <p class="sub">Connecting private corpora to an LLM introduces failure modes across input parsing, retrieval, vector storage, and generation. Each layer in Bastion addresses a distinct threat class.</p>
+      <p class="sub">Connecting private corpora to an LLM introduces failure modes across input parsing, retrieval, vector storage, and generation. Each layer in Bastion targets a distinct threat class.</p>
       <ul class="chips">
         <li>
           <span class="chip-sev sev-crit">Injection</span>
@@ -81,7 +81,7 @@
           <span class="chip-sev sev-high">Privacy</span>
           <b>PII &amp; Secret Exposure</b>
           Names, SSNs, emails, or credentials enter third-party LLM prompts or leak in model completions.
-          <small class="chip-def">Mitigation: Vault Two-Phase Tokenization + Sentinel-OUT</small>
+          <small class="chip-def">Mitigation: Vault Field Tokenization + Sentinel-OUT</small>
         </li>
         <li>
           <span class="chip-sev sev-crit">Isolation</span>
@@ -93,13 +93,13 @@
           <span class="chip-sev sev-med">Vectors</span>
           <b>Embedding Inversion &amp; Bias</b>
           Compromised float vectors reconstruct source text, or skewed representations bias answers.
-          <small class="chip-def">Mitigation: Anchor Differential Noise + WEAT Audit</small>
+          <small class="chip-def">Mitigation: Anchor Noise Injection + WEAT Audit</small>
         </li>
         <li>
           <span class="chip-sev sev-med">Integrity</span>
           <b>Hallucination &amp; Ungrounded Claims</b>
           The model fabricates figures, citations, or claims unsupported by the retrieved context.
-          <small class="chip-def">Mitigation: Sentinel-OUT Grounding &amp; Citation Verifier</small>
+          <small class="chip-def">Mitigation: Sentinel-OUT Lexical Grounding Check</small>
         </li>
         <li>
           <span class="chip-sev sev-high">Intrusion</span>
@@ -124,13 +124,13 @@
             <div class="pipe-node" data-stage="sentinel-in">
               <span class="node-step">Step 01</span>
               <strong>Sentinel-IN</strong>
-              <small>NFC + Regex + ML Scorer</small>
+              <small>NFC + Regex + Scorer</small>
             </div>
             <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
             <div class="pipe-node" data-stage="vault-in">
               <span class="node-step">Step 02</span>
               <strong>Vault Phase 1</strong>
-              <small>PII Tokenize + K-Anon</small>
+              <small>Field Tokenize + K-Anon</small>
             </div>
             <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
             <div class="pipe-node" data-stage="navigator">
@@ -142,13 +142,13 @@
             <div class="pipe-node" data-stage="anchor-in">
               <span class="node-step">Step 04</span>
               <strong>Anchor-IN</strong>
-              <small>DP Noise (&sigma;=0.01)</small>
+              <small>Noise (&sigma;=0.01)</small>
             </div>
             <div class="pipe-arrow" aria-hidden="true">&rarr;</div>
             <div class="pipe-node pipe-llm" data-stage="llm">
               <span class="node-step">Model</span>
               <strong>LLM</strong>
-              <small>Sees Tokens Only</small>
+              <small>Sees Tokenized Fields</small>
             </div>
           </div>
         </div>
@@ -171,7 +171,7 @@
             <div class="pipe-node pipe-pass" aria-hidden="true">
               <span class="node-step">Context</span>
               <strong>Source Bound</strong>
-              <small>Citations Attached</small>
+              <small>Retrieved Documents</small>
             </div>
             <div class="pipe-arrow" aria-hidden="true">&larr;</div>
             <div class="pipe-node" data-stage="anchor-out">
@@ -191,7 +191,7 @@
         <div class="pipe-bus">
           <div class="bus-info">
             <strong>Tracker Telemetry &amp; Governance Bus</strong>
-            <span>HMAC-SHA256 hash-chained audit log &middot; end-to-end <code>trace_id</code> lineage &middot; runtime <code>observe</code> and <code>gate</code> human-in-the-loop checkpoints</span>
+            <span>HMAC-signed events &middot; end-to-end <code>trace_id</code> lineage &middot; optional SQLite storage and Splunk or file export &middot; runtime <code>observe</code> and <code>gate</code> checkpoints</span>
           </div>
         </div>
       </div>
@@ -211,7 +211,7 @@
         <span class="sec-num">03</span>
         <h2>Request Trace Simulator</h2>
       </div>
-      <p class="sub">Select a scenario below to step through how each service inspects, transforms, or blocks the request. Click any log entry to inspect its structured wire payload. The <b>input strain</b> readout shows how much the retrieved documents stretch what the user typed before the model sees it.</p>
+      <p class="sub">Select a scenario below to step through how each service inspects, transforms, or blocks the request. The data is scripted and nothing is sent to a running service; payloads are simplified. Click any log entry to inspect it. The <b>input strain</b> readout shows how much the retrieved documents stretch what the user typed before the model sees it.</p>
       <div class="demo" id="demo-root">
         <div class="demo-picker" role="group" aria-label="Scenario"><span class="dim">Enable JavaScript to switch scenarios.</span></div>
         <p class="demo-query"><span>Query</span> <b>What are our customer satisfaction trends for Q4?</b></p>
@@ -228,15 +228,15 @@
         </ul>
         <div class="demo-split">
           <ol class="demo-log" aria-live="polite">
-            <li><span class="who">sentinel &middot; in</span><span class="what">Injection check PASSED (~0.3 ms). Metadata valid.</span></li>
+            <li><span class="who">sentinel &middot; in</span><span class="what">Injection check PASSED. Metadata valid.</span></li>
             <li><span class="who">vault &middot; in</span><span class="what">No PII found. Query passes through unchanged.</span></li>
             <li><span class="who">navigator &middot; in</span><span class="what">Tenant filter applied before search. Hybrid search, RRF fusion, rerank.</span></li>
-            <li><span class="who">anchor &middot; in</span><span class="what">Noise injected into the query embedding; unit length preserved.</span></li>
+            <li><span class="who">anchor &middot; in</span><span class="what">Noise injected into the query embedding; unit length restored.</span></li>
             <li><span class="who">llm &middot; in</span><span class="what">Model answers from the retrieved documents.</span></li>
             <li><span class="who">anchor &middot; out</span><span class="what">Bias and grounding checks passed.</span></li>
             <li><span class="who">vault &middot; out</span><span class="what">Nothing to detokenize.</span></li>
-            <li><span class="who">sentinel &middot; out</span><span class="what">No PII re-emergence; answer grounded in sources (~0.9 ms).</span></li>
-            <li><span class="who">tracker</span><span class="what">Every step recorded under one trace_id.</span></li>
+            <li><span class="who">sentinel &middot; out</span><span class="what">No PII re-emergence; answer grounded in sources.</span></li>
+            <li><span class="who">tracker</span><span class="what">Each event is signed and shares one trace_id.</span></li>
           </ol>
           <aside class="demo-inspector" aria-label="Step payload inspector">
             <div class="inspector-head">
@@ -268,23 +268,23 @@
           <span class="tag">Go</span>
           <h3>Sentinel</h3>
           <p class="role">Bidirectional validation gateway</p>
-          <p>First and last line of defense. Detects prompt injection (regex, keyword rules, and logistic ML scoring) on input; catches PII re-emergence, Vault token-map leaks, hallucinations, and permission violations on output.</p>
-          <p class="meta">~0.3 ms in &middot; ~0.9 ms out &middot; REST &amp; gRPC TLS</p>
+          <p>First and last line of defense. Detects prompt injection (regex and keyword rules, a heuristic scorer or an optional model judge) on input; checks output for PII, mapped values, ungrounded claims, permission violations and leaked honey-tokens.</p>
+          <p class="meta">REST &amp; gRPC &middot; Checks can be switched off</p>
           <a class="more" href="/modules/sentinel.html">Documentation</a>
         </article>
         <article class="card">
           <span class="tag">Go</span>
           <h3>Vault</h3>
           <p class="role">Two-phase privacy &amp; tokenization</p>
-          <p>Replaces 30+ PII entity types with deterministic tenant-scoped tokens before the LLM sees them, enforces K-anonymity and RBAC/OPA policies, and restores values only for authorized callers.</p>
-          <p class="meta">Tokenize &rarr; Process &rarr; Detokenize</p>
+          <p>Replaces the personal fields of a record with deterministic tenant-scoped tokens, checks K-anonymity and RBAC/OPA policies, and resolves tokens afterwards. Stored originals are encrypted with SQLite or Postgres.</p>
+          <p class="meta">Field-level tokens &middot; Encrypted at rest</p>
           <a class="more" href="/modules/vault.html">Documentation</a>
         </article>
         <article class="card">
           <span class="tag">Python + Go</span>
           <h3>Navigator</h3>
           <p class="role">Tenant-isolated hybrid retrieval</p>
-          <p>Filters by tenant <em>before</em> vector search, never after. Rewrites Vault tokens for searchability, fuses BGE-M3 dense and BM25 sparse results with RRF, reranks, and federates with hop-depth loop prevention.</p>
+          <p>Filters by tenant <em>before</em> vector search, never after. Fuses BGE-M3 dense and BM25 sparse results with RRF, reranks, and federates with hop-depth loop prevention.</p>
           <p class="meta">Pre-filter isolation &middot; RRF fusion</p>
           <a class="more" href="/modules/navigator.html">Documentation</a>
         </article>
@@ -292,24 +292,24 @@
           <span class="tag">Python</span>
           <h3>Anchor</h3>
           <p class="role">Embedding security &amp; fairness</p>
-          <p>Adds calibrated Gaussian or Laplace differential privacy noise to embeddings on the unit hypersphere so compromised vectors cannot invert source text, and audits demographic bias via WEAT statistics.</p>
-          <p class="meta">Differential privacy noise &middot; WEAT</p>
+          <p>Adds Gaussian or Laplacian noise to embeddings and restores unit length, to make rebuilding text from stolen vectors harder, and measures bias with WEAT statistics. Not formal differential privacy.</p>
+          <p class="meta">Noise injection &middot; WEAT</p>
           <a class="more" href="/modules/anchor.html">Documentation</a>
         </article>
         <article class="card">
-          <span class="tag">Go + React</span>
+          <span class="tag">Go</span>
           <h3>Tracker</h3>
           <p class="role">Audit lineage &amp; human-in-the-loop</p>
-          <p>Correlates every stage into an HMAC-signed, tamper-evident audit chain. Switch at runtime between <code>off</code>, <code>observe</code>, and <code>gate</code> modes where operators review sensitive pipeline checkpoints.</p>
-          <p class="meta">HMAC-SHA256 audit &middot; Lineage UI</p>
+          <p>Collects every module&rsquo;s events, signs them, raises alerts and incidents, and can save them in SQLite and export them to Splunk or a JSON Lines file. In <code>gate</code> mode operators approve pipeline checkpoints.</p>
+          <p class="meta">SQLite &middot; SIEM export &middot; Lineage UI</p>
           <a class="more" href="/modules/tracker.html">Documentation</a>
         </article>
         <article class="card card-extra">
           <span class="tag">Cross-Cutting</span>
           <h3>Defense in Depth</h3>
-          <p class="role">Honey-tokens &middot; mTLS &middot; Zero-trust</p>
-          <p>Planted decoy records expose intruders across three independent layers. Every service authenticates callers via Bearer/JWT tokens and supports hot-reloaded TLS and mutual TLS (mTLS) on gRPC.</p>
-          <p class="meta">Fail-closed defaults &middot; Live cert reload</p>
+          <p class="role">Honey-tokens &middot; JWT &middot; mTLS</p>
+          <p>Planted decoy records are watched for in several modules. Services accept bearer or JWT authentication, some only once you configure it, and support reloadable TLS and mutual TLS on gRPC.</p>
+          <p class="meta">Startup checks &middot; Live cert reload</p>
         </article>
       </div>
     </section>
@@ -324,12 +324,12 @@
         <div class="study-item">
           <span class="study-num">Area 01</span>
           <h3>Adversarial Prompt &amp; Output Defense</h3>
-          <p>Explored how Unicode homoglyphs, delimiter escapes (<code>&lt;|im_start|&gt;</code>), and indirect document injections bypass naive filters &mdash; combining NFC normalization, regex/keyword rules, logistic feature scoring, and outbound grounding verification.</p>
+          <p>Explored how Unicode homoglyphs, delimiter escapes (<code>&lt;|im_start|&gt;</code>), and indirect document injections bypass naive filters &mdash; combining NFC normalization, regex/keyword rules, logistic feature scoring, and an outbound grounding check.</p>
         </div>
         <div class="study-item">
           <span class="study-num">Area 02</span>
           <h3>Privacy-Preserving Data Flows</h3>
-          <p>Studied the trade-off between utility and privacy when sending context to external LLMs: AES-GCM vault storage, format-preserving tokens, K-anonymity cohort checks (<i>k &ge; 5</i>), and cross-referencing Vault mappings on LLM output.</p>
+          <p>Studied the trade-off between utility and privacy when sending context to external LLMs: encrypted token storage, deterministic tokens, K-anonymity cohort checks (<i>k &ge; 5</i>), and cross-referencing Vault mappings on LLM output.</p>
         </div>
         <div class="study-item">
           <span class="study-num">Area 03</span>
@@ -344,21 +344,21 @@
         <div class="study-item">
           <span class="study-num">Area 05</span>
           <h3>Zero-Trust Service-to-Service Security</h3>
-          <p>Practiced eliminating implicit internal trust: every REST and gRPC server enforces caller authentication (JWT/RBAC or constant-time bearer tokens), fail-closed startup validation, and live-reloaded TLS/mTLS certificates.</p>
+          <p>Practiced reducing implicit internal trust: caller authentication (JWT/RBAC or constant-time bearer tokens), startup checks that refuse weak or missing keys, and live-reloaded TLS/mTLS certificates on gRPC.</p>
         </div>
         <div class="study-item">
           <span class="study-num">Area 06</span>
-          <h3>Tamper-Evident Auditing &amp; Deception</h3>
-          <p>Implemented cryptographic hash-chained audit logs (HMAC-SHA256) to detect log tampering, cross-module honey-token tripwires for intrusion detection, and interactive human-in-the-loop approval gates.</p>
+          <h3>Signed Auditing &amp; Deception</h3>
+          <p>Implemented HMAC-SHA256 signatures on audit records (per record, not chained, so deletions go unnoticed), cross-module honey-token tripwires, and human-in-the-loop approval gates.</p>
         </div>
       </div>
     </section>
 
     <section class="stats">
-      <div><b>~1.2<small>ms</small></b><span>Sentinel overhead</span></div>
+      <div><b>~35<small>&micro;s</small></b><span>Sentinel check, short query (engine only)</span></div>
       <div><b>5</b><span>Core security services</span></div>
       <div><b>1,000<small>+</small></b><span>Automated tests</span></div>
-      <div><b>mTLS</b><span>+ JWT service auth</span></div>
+      <div><b>mTLS</b><span>optional on gRPC</span></div>
     </section>
   </main>
 
