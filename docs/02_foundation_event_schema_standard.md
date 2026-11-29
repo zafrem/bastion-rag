@@ -351,6 +351,9 @@ sentinel.validation_logged
 
 ```protobuf
 // sentinel.input_validated
+// status says how the check ended: "passed", "blocked" or "error". A blocked input also sends
+// injection_blocked or request_blocked; consumers count the block from that event, not from this one.
+// A custom rule that matches status "blocked" on any event type will match both.
 message SentinelInputValidatedData {
   float injection_score = 1;
   bool metadata_valid = 2;
