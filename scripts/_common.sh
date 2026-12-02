@@ -11,11 +11,20 @@ ROOT="$(cd "$SCRIPTS_DIR/.." && pwd)"
 LOG_DIR="$ROOT/logs"
 PID_DIR="$ROOT/run"
 
-# Modules in start order. NOTE: Tracker REST (8080) overlaps Sentinel REST
-# (8080) and Tracker WebSocket (8081) overlaps Vault REST (8081) in the default
-# configs, so running the whole stack natively needs those overridden — see
-# TESTING.md. Tracker is started last so the conflict surfaces clearly.
+# Modules in start order.
 ALL_MODULES=(sentinel vault navigator anchor tracker)
+
+# Ports each module listens on when started by these scripts. The modules' own defaults
+# clash (Sentinel, Vault and Tracker all default to 8080/9090), so every script sets its
+# module's ports from here. Override any of them in the environment, for example
+# VAULT_REST_PORT=9000 scripts/start-vault.sh. Tracker also serves metrics on :9091.
+SENTINEL_REST_PORT="${SENTINEL_REST_PORT:-8080}"; SENTINEL_GRPC_PORT="${SENTINEL_GRPC_PORT:-9090}"
+VAULT_REST_PORT="${VAULT_REST_PORT:-8081}";       VAULT_GRPC_PORT="${VAULT_GRPC_PORT:-9095}"
+# Navigator and Anchor read their ports only from config/config.yaml, so these two are not
+# overridable here: edit the config file to move them.
+NAVIGATOR_REST_PORT=8082; NAVIGATOR_GRPC_PORT=9092
+ANCHOR_REST_PORT=8083;    ANCHOR_GRPC_PORT=9093
+TRACKER_REST_PORT="${TRACKER_REST_PORT:-8084}";   TRACKER_GRPC_PORT="${TRACKER_GRPC_PORT:-9094}"
 
 ensure_dirs() {
   mkdir -p "$LOG_DIR" "$PID_DIR"

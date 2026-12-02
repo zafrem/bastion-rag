@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start the Tracker module (Go) in the foreground.
-# REST/UI :8080 · gRPC :9090 · WebSocket :8081 · dashboard http://localhost:8080.
+# Ports: see _common.sh (default REST/UI and dashboard :8084, gRPC :9094; metrics :9091).
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
 
 cd "$ROOT/tracker"
@@ -14,5 +14,6 @@ if [[ -z "${TRACKER_AUDIT_SECRET:-}" ]]; then
 fi
 echo "[tracker] building ./cmd/tracker-cli ..."
 go build -o bin/tracker-cli ./cmd/tracker-cli
-echo "[tracker] starting server (dashboard http://localhost:8080) — Ctrl-C to stop"
+export TRACKER_REST_PORT TRACKER_GRPC_PORT
+echo "[tracker] starting server (dashboard http://localhost:$TRACKER_REST_PORT, gRPC :$TRACKER_GRPC_PORT) — Ctrl-C to stop"
 exec ./bin/tracker-cli server

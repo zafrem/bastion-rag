@@ -38,8 +38,8 @@
     <pre class="code"><code>git clone --recurse-submodules https://github.com/zafrem/bastion-rag.git
 cd bastion-rag
 make submodule-update   # make sure all five module submodules are checked out
-# start every module in the background; the variables move Vault off Sentinel's ports
-VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
+# start every module in the background; the scripts keep their ports apart
+make start-all
 make stop-all           # stop everything start-all launched</code></pre>
     <p class="note"><b>Prerequisites.</b> Go 1.26+ and Python 3.11+ (install each Python module with <code>make install</code>, preferably in a <code>.venv</code> inside it). Navigator downloads about 2.3 GB of models on first run and needs roughly 4 GB of RAM. Logs land in <code>logs/&lt;module&gt;.log</code>.</p>
     <h2><span>02</span> DEFAULT PORTS</h2>
@@ -47,7 +47,7 @@ make stop-all           # stop everything start-all launched</code></pre>
 <thead><tr><th>Service</th><th>Endpoint</th></tr></thead>
 <tbody>
 <tr><td>Sentinel</td><td>REST :8080 · gRPC :9090</td></tr>
-<tr><td>Vault</td><td>REST :8080 · gRPC :9090 (:8081 · :9095 with the command above)</td></tr>
+<tr><td>Vault</td><td>REST :8080 · gRPC :9090 (:8081 · :9095 under <code>start-all</code>)</td></tr>
 <tr><td>Navigator</td><td>REST :8082 · gRPC :9092</td></tr>
 <tr><td>Anchor</td><td>REST :8083 · gRPC :9093</td></tr>
 <tr><td>Tracker</td><td>dashboard, REST and WebSocket :8080 · gRPC :9090 · metrics :9091 (:8084 · :9094 under <code>start-all</code>)</td></tr>

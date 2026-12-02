@@ -250,7 +250,7 @@ All modules communicate over gRPC (for speed) and REST (for compatibility). Even
 
 ```bash
 # Start the full Bastion-RAG stack (each module as its own process)
-VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
+make start-all
 
 # Open the live operations dashboard (served by Tracker)
 open http://localhost:8084

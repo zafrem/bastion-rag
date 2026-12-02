@@ -8,9 +8,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
 echo "================================================================================"
 echo "BASTION RAG: starting all modules"
 echo "================================================================================"
-export TRACKER_REST_PORT="${TRACKER_REST_PORT:-8084}"
-export TRACKER_GRPC_PORT="${TRACKER_GRPC_PORT:-9094}"
-echo "  Tracker REST/UI port: :$TRACKER_REST_PORT (gRPC :$TRACKER_GRPC_PORT) to avoid colliding with Sentinel (:8080/:9090)"
+echo "  Ports (REST/gRPC): sentinel $SENTINEL_REST_PORT/$SENTINEL_GRPC_PORT · vault $VAULT_REST_PORT/$VAULT_GRPC_PORT · navigator $NAVIGATOR_REST_PORT/$NAVIGATOR_GRPC_PORT · anchor $ANCHOR_REST_PORT/$ANCHOR_GRPC_PORT · tracker $TRACKER_REST_PORT/$TRACKER_GRPC_PORT"
 echo
 
 for m in "${ALL_MODULES[@]}"; do

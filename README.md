@@ -258,13 +258,7 @@ make start-all          # start every module as its own process
 | Anchor | REST :8083 · gRPC :9093 |
 | Tracker | dashboard, REST and WebSocket (`/ws/events`) :8080 · gRPC :9090 · metrics :9091 |
 
-Sentinel, Vault and Tracker share default ports. To run them on one machine, move Vault and Tracker:
-
-```bash
-VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
-```
-
-`start-all` already moves Tracker to REST :8084 and gRPC :9094, so the dashboard is then at http://localhost:8084. Do not give Vault gRPC port 9091: Tracker serves its metrics there and would not start. The same two variables work with `make start-vault`.
+Sentinel, Vault and Tracker share these default ports when started by hand. The `make start-*` scripts move them off each other: Vault to REST :8081 and gRPC :9095, Tracker to REST :8084 and gRPC :9094 (dashboard at http://localhost:8084), Sentinel unchanged. Change them with `SENTINEL_REST_PORT`, `VAULT_REST_PORT`, `TRACKER_REST_PORT` and the matching `_GRPC_PORT` variables, for example `VAULT_REST_PORT=9000 make start-vault`. Navigator and Anchor take their ports from their config files. Do not give Vault gRPC port 9091: Tracker serves its metrics there and would not start.
 
 ### Start modules separately
 
@@ -272,11 +266,11 @@ Each module runs as its own process. Start them individually or all at once:
 
 ```bash
 make start-sentinel    # or start-vault / start-navigator / start-anchor / start-tracker
-VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
+make start-all
 make stop-all          # stop everything started by start-all
 ```
 
-The operator dashboard is served by **Tracker**: http://localhost:8080 on its own, :8084 under `start-all`.
+The operator dashboard is served by **Tracker**: http://localhost:8080 when run by hand, :8084 under `start-*`.
 
 ### Running it for yourself
 
@@ -315,7 +309,7 @@ export VAULT_AUTH_JWT_SECRET=$(openssl rand -hex 32)
 export TRACKER_AUDIT_SECRET=$(openssl rand -hex 32)
 export NAVIGATOR_AUTH_TOKEN=$(openssl rand -hex 32)
 export ANCHOR_AUTH_TOKEN=$(openssl rand -hex 32)
-VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all
+make start-all
 ```
 
 Other behaviour to know about:
@@ -374,7 +368,6 @@ make integration   # end-to-end integration against the running stack
 
 Found by running or reading the code; none is fixed yet.
 
-- **Ports.** The default ports of Sentinel, Vault and Tracker collide, and the comments in `scripts/start-vault.sh` name ports it does not set. Use the variables under [Quick start](#quick-start).
 - **Vault tokens across modules.** Vault issues `TOK:…` tokens. Navigator's token rewriter looks for `KR_NAME_4d9e1b`-style tokens and the Cloud LLM Connector for another pattern, so neither recognises them. The connector also restores replies through a path that only decrypts `ENC:` values.
 - **Free text.** Vault replaces a whole text field that contains personal data; it does not tokenize the matches inside it.
 - **Tokens at the output check.** Sentinel's output check can mask a `TOK:…` token as `TOK:[REDACTED]`, and masks an email address in a response even for access level `full`.

@@ -137,10 +137,11 @@ unaffected; it uses built-in demo settings and is for local use only.
 | Anchor    | 8083 | 9093 | |
 | Tracker   | 8080 | 9090 | metrics 9091 · dashboard and WebSocket (`/ws/events`) on the REST port |
 
-> **Port conflict:** Sentinel, Vault and Tracker share default ports. `make start-all`
-> moves only Tracker (REST `8084`, gRPC `9094`), so run
-> `VAULT_SERVER_HTTP_PORT=8081 VAULT_SERVER_GRPC_PORT=9095 make start-all`.
-> Do not use `9091` for Vault: Tracker serves its metrics there and would not start.
+> **Ports under `make start-all`:** the scripts move the modules off their clashing defaults:
+> Sentinel `8080`/`9090`, Vault `8081`/`9095`, Navigator `8082`/`9092`, Anchor `8083`/`9093`,
+> Tracker `8084`/`9094`. Override Sentinel, Vault and Tracker with `SENTINEL_REST_PORT`,
+> `VAULT_REST_PORT`, `TRACKER_REST_PORT` (and the `_GRPC_PORT` forms); Navigator and Anchor take
+> theirs from their config files. Do not use `9091` for Vault: Tracker serves its metrics there.
 
 The operator dashboard (audit, metrics, live flow) is served entirely by **Tracker**
 at http://localhost:8080 (the same port as its REST API) — there is no separate UI
