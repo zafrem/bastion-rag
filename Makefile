@@ -1,9 +1,15 @@
-.PHONY: workbench test-workbench score mock-llm test-integration test-flow test-communication run-tests integration \
+.PHONY: forwarder test-forwarder workbench test-workbench score mock-llm test-integration test-flow test-communication run-tests integration \
         submodule-update start-all stop-all \
         start-sentinel start-vault start-navigator start-anchor start-tracker
 
 mock-llm:
 	go run tests/mock-llm/main.go
+
+# ── Forwarder (NATS events to syslog; set FORWARDER_TO, e.g. tcp://logs.example:514) ──
+forwarder:
+	cd forwarder && go run .
+test-forwarder:
+	cd forwarder && go vet ./... && go test -race ./...
 
 # ── Workbench (demo UI + pipeline tests; talks to modules over HTTP only) ──
 workbench:

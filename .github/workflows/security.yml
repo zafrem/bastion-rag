@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [., sentinel, vault, tracker, navigator]
+        module: [., sentinel, vault, tracker, navigator, forwarder]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [sentinel, vault, tracker, navigator]
+        module: [sentinel, vault, tracker, navigator, forwarder]
     steps:
       - uses: actions/checkout@v7
         with:

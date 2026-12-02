@@ -150,6 +150,20 @@ jobs:
           go vet ./...
           go test -count=1 ./...
 
+  forwarder:
+    name: go (forwarder)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: forwarder/go.mod
+      - name: vet and test (fake NATS, local collectors)
+        working-directory: forwarder
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
   tracker-monitoring:
     name: tracker monitoring stack
     runs-on: ubuntu-24.04

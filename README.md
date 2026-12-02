@@ -290,6 +290,7 @@ One person with a local model, for example Ollama, can switch off what a shared 
 | Keep Tracker's records across restarts, with no database server | `storage.sqlite_path` or `TRACKER_SQLITE_PATH` |
 | Keep Vault's token mappings across restarts | `token_store.driver: sqlite` |
 | Send records to a SIEM | Tracker's `export.file` and `export.splunk` |
+| Send events to any syslog collector, with no Tracker | the [forwarder](forwarder/README.md) |
 
 Sentinel listens on every network interface: set `SENTINEL_AUTH_TOKEN` or firewall its ports even when you are the only user. It sends events to Tracker only when `events.nats_url` is set. Details: [Sentinel configuration](https://github.com/zafrem/bastion-sentinel/blob/main/docs/configuration.md).
 
@@ -394,6 +395,7 @@ bastion-rag/
 ├── anchor/              Python — embedding noise, bias detection
 ├── tracker/             Go — observability, audit, monitoring mode, embedded web UI
 ├── tests/               End-to-end, scenario, and latency tests
+├── forwarder/           Go — reads events from NATS and writes them as syslog, for any collector
 ├── workbench/           Demo UI and scoring tool: run a prompt through the pipeline, compare profiles, measure input strain
 ├── site/                Showcase website with the request trace simulator
 ├── scripts/             Per-module start/stop and integration runners
