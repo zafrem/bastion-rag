@@ -1175,3 +1175,60 @@ table.spec th {
 .strain-bar .c { background: var(--accent-light); }
 .strain-bar .t { background: var(--warn); }
 .strain-note { margin: 6px 0 0; color: var(--dim); font-size: 12.5px; }
+
+/* Live Tracker demo video showcase */
+.video-showcase {
+  margin: 18px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.video-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-alt);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+}
+.video-badge {
+  color: var(--ok);
+  background: var(--ok-subtle);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0e14;
+}
+.video-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-alt);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+}
+.video-foot a {
+  color: var(--accent-light);
+  font-weight: 500;
+}
+.video-foot a:hover {
+  color: var(--text);
+}

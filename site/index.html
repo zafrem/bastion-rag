@@ -21,6 +21,7 @@
     <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Bastion <span>RAG</span></a>
     <nav>
       <a href="#pipeline">Architecture</a>
+      <a href="#live-demo">Demo Video</a>
       <a href="#demo">Simulator</a>
       <a href="#modules">Modules</a>
       <a href="#study">Study Notes</a>
@@ -59,6 +60,7 @@
 
       <div class="cta">
         <a class="btn" href="https://github.com/zafrem/bastion-rag">View on GitHub</a>
+        <a class="btn ghost" href="#live-demo">Watch Demo Video</a>
         <a class="btn ghost" href="#demo">Interactive Simulator</a>
         <a class="btn ghost" href="/quickstart.html">Quickstart Guide</a>
       </div>
@@ -206,9 +208,32 @@
       </details>
     </section>
 
-    <section id="demo">
+    <section id="live-demo">
       <div class="sec-head">
         <span class="sec-num">03</span>
+        <h2>Live Tracker Demo</h2>
+      </div>
+      <p class="sub">Recorded from a live local run of Sentinel, Vault, Tracker, and Ollama (<code>qwen3.8:latest</code>) across four tenants: 61 HMAC-signed events, 13 traces, multi-strategy PII tokenization, prompt-injection blocking, cross-tenant denial, and honey-token alerting in one Control Center.</p>
+      <figure class="video-showcase">
+        <div class="video-bar" aria-hidden="true">
+          <span class="term-dots"><i></i><i></i><i></i></span>
+          <span class="term-title">Bastion Control Center &middot; Ollama qwen3.8:latest &middot; 1920&times;1080</span>
+          <span class="video-badge">34s &middot; live capture</span>
+        </div>
+        <video class="video-player" controls playsinline preload="metadata" poster="assets/tracker-demo-poster.jpg">
+          <source src="assets/tracker-demo.mp4" type="video/mp4">
+          Your browser does not support HTML5 video. <a href="assets/tracker-demo.mp4">Download the demo video (MP4)</a>.
+        </video>
+        <figcaption class="video-foot">
+          <span>61 live events &middot; 13 traces &middot; 5 security alerts &middot; 0 raw PII sent to the model</span>
+          <a href="/modules/tracker.html">Tracker documentation &rarr;</a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="demo">
+      <div class="sec-head">
+        <span class="sec-num">04</span>
         <h2>Request Trace Simulator</h2>
       </div>
       <p class="sub">Select a scenario below to step through how each service inspects, transforms, or blocks the request. The data is scripted and nothing is sent to a running service; payloads are simplified. Click any log entry to inspect it. The <b>input strain</b> readout shows how much the retrieved documents stretch what the user typed before the model sees it.</p>
@@ -260,7 +285,7 @@
 
     <section id="modules">
       <div class="sec-head">
-        <span class="sec-num">04</span>
+        <span class="sec-num">05</span>
         <h2>Core Modules</h2>
       </div>
       <div class="cards">
@@ -316,7 +341,7 @@
 
     <section id="study">
       <div class="sec-head">
-        <span class="sec-num">05</span>
+        <span class="sec-num">06</span>
         <h2>Security Engineering Study Notes</h2>
       </div>
       <p class="sub">This repository was built to study AI and distributed-systems security by implementing concrete mechanisms rather than relying on black-box wrappers. Below are the six core areas explored across the codebase.</p>
